@@ -57,7 +57,11 @@ from termcolor import colored
 
 import wandb
 from resfit.dexmg.environments.dexmg import VectorizedEnvWrapper, create_vectorized_env
-from resfit.lerobot.dataset.fast_dataset import FastLeRobotDataset, preload_torchcodec_npp
+from resfit.lerobot.dataset.fast_dataset import (
+    FastLeRobotDataset,
+    dataloader_worker_init,
+    preload_torchcodec_npp,
+)
 from resfit.lerobot.policies.factory import make_policy, make_policy_config
 from resfit.lerobot.policies.pretrained import PreTrainedPolicy
 from resfit.lerobot.utils.load_policy import load_checkpoint, save_checkpoint
@@ -336,7 +340,7 @@ def _run_rollouts(
     parent_dir.mkdir(parents=True, exist_ok=True)
     video_path = parent_dir / f"eval_step_{step}_{now}.mp4"
 
-    video_queue: queue.Queue = queue.Queue()
+    video_queue: queue.Queue = queue.Queue(maxsize=16)
     worker_error: list[BaseException] = []
 
     def _video_worker() -> None:
@@ -359,18 +363,41 @@ def _run_rollouts(
                         font=_ROLLOUT_FONT,
                     )
                     video_writer.append_data(annotated_frame)
+            video_writer.close()
+            video_writer = None
         except BaseException as exc:
             worker_error.append(exc)
+            # Drain queue so a blocked producer can never deadlock on a full bounded queue
+            while True:
+                try:
+                    video_queue.get_nowait()
+                except queue.Empty:
+                    break
         finally:
             if video_writer is not None:
-                video_writer.close()
+                try:
+                    video_writer.close()
+                except BaseException as exc:
+                    if not worker_error:
+                        worker_error.append(exc)
 
-    video_thread = threading.Thread(target=_video_worker, daemon=False)
-    video_thread.start()
+    def _enqueue_video(item: Any) -> None:
+        while True:
+            if worker_error:
+                raise worker_error[0]
+            try:
+                video_queue.put(item, timeout=0.5)
+                return
+            except queue.Full:
+                if not video_thread.is_alive():
+                    raise RuntimeError("Video writer thread terminated unexpectedly")
 
     obs, _ = env.reset()
     episode_frames = [[] for _ in range(num_parallel_envs)]
     episode_steps = [0] * num_parallel_envs
+
+    video_thread = threading.Thread(target=_video_worker, daemon=False)
+    video_thread.start()
 
     try:
         while done_episodes < num_episodes:
@@ -404,7 +431,7 @@ def _run_rollouts(
                     done_episodes += 1
                     successes += int(is_success)
 
-                    video_queue.put(
+                    _enqueue_video(
                         (
                             episode_frames[env_idx_int],
                             env_idx_int,
@@ -424,7 +451,12 @@ def _run_rollouts(
                     f"FPS: {total_steps / (time.perf_counter() - start_time):.1f}"
                 )
     finally:
-        video_queue.put(None)
+        while video_thread.is_alive():
+            try:
+                video_queue.put(None, timeout=0.5)
+                break
+            except queue.Full:
+                continue
         video_thread.join()
 
     if worker_error:
@@ -632,6 +664,7 @@ def main(cfg: argparse.Namespace):
         drop_last=True,
         persistent_workers=cfg.num_workers > 0,
         prefetch_factor=4 if cfg.num_workers > 0 else None,
+        worker_init_fn=dataloader_worker_init if cfg.num_workers > 0 else None,
     )
     dl_iter = cycle(dataloader)
 
@@ -830,7 +863,10 @@ def main(cfg: argparse.Namespace):
         # ------------------------------------------------------------------
         update_t0 = time.perf_counter()
 
-        loss, _ = policy.forward(batch)
+        if getattr(policy, "name", None) == "act":
+            loss, _ = policy.forward(batch, compute_loss_dict=False)
+        else:
+            loss, _ = policy.forward(batch)
         loss.backward()
 
         torch.nn.utils.clip_grad_norm_(policy.parameters(), cfg.grad_clip_norm)

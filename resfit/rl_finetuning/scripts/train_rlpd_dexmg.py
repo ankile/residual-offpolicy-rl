@@ -600,8 +600,19 @@ def main(cfg: RLPDDexmgConfig):
     global_step = 0  # Let's not count the warm-up phase for training
     best_eval_success_rate = 0.0
     eval_metrics = {}  # Initialize eval metrics
+    last_logged_metrics: dict = {}
     training_cum_time = 0.0
     train_start_time = time.time()
+
+    def _will_log_before_next_update(step: int) -> bool:
+        if step % cfg.log_freq == 0:
+            return True
+        s = step + cfg.num_envs
+        while s % cfg.algo.update_every_n_steps != 0:
+            if s % cfg.log_freq == 0:
+                return True
+            s += cfg.num_envs
+        return False
 
     while global_step < cfg.algo.total_timesteps:
         iter_start = time.time()
@@ -678,6 +689,7 @@ def main(cfg: RLPDDexmgConfig):
         # (4) Updates -------------------------------------------------------
         # ------------------------------------------------------------------
         if global_step % cfg.algo.update_every_n_steps == 0:
+            log_this_cycle = _will_log_before_next_update(global_step)
             for i in range(cfg.algo.num_updates_per_iteration):
                 # --------------------------------------------------------------
                 # Sample mixed online/offline batch
@@ -696,7 +708,7 @@ def main(cfg: RLPDDexmgConfig):
                 batch = torch.cat([online_batch, offline_batch], dim=0)
 
                 update_actor = i == cfg.algo.num_updates_per_iteration - 1
-                should_log = (global_step % cfg.log_freq == 0) and update_actor
+                should_log = log_this_cycle and update_actor
 
                 bc_batch = None
                 if update_actor and cfg.agent.bc_loss_coef > 0:
@@ -716,6 +728,7 @@ def main(cfg: RLPDDexmgConfig):
                 if should_log:
                     metrics["data/batch_terminal_R"] = batch["next"]["reward"][~batch["nonterminal"]].mean().item()
                     metrics["data/terminal_share"] = (~batch["nonterminal"]).float().mean().item()
+                    last_logged_metrics = metrics
 
             # Step LR schedulers during warmup
             if global_step < cfg.agent.lr_warmup_steps:
@@ -743,12 +756,12 @@ def main(cfg: RLPDDexmgConfig):
             }
 
             # Add metrics, filtering out internal data
-            filtered_metrics = {k: v for k, v in metrics.items() if not k.startswith("_")}
+            filtered_metrics = {k: v for k, v in last_logged_metrics.items() if not k.startswith("_")}
             log_dict.update(filtered_metrics)
 
             # Compute action statistics only when logging (for regular RLPD, these are the policy actions)
-            if "_actions" in metrics:
-                actions = metrics["_actions"]
+            if "_actions" in last_logged_metrics:
+                actions = last_logged_metrics["_actions"]
                 # Compute L1/L2 magnitudes (only during logging to save computation)
                 action_l1_magnitude = torch.mean(torch.abs(actions)).item()
                 action_l2_magnitude = torch.mean(torch.square(actions)).item()
@@ -761,8 +774,8 @@ def main(cfg: RLPDDexmgConfig):
                 action_l2_magnitude = None
 
             # Add Q values histogram when available
-            if "_target_q" in metrics:
-                target_q = metrics["_target_q"]
+            if "_target_q" in last_logged_metrics:
+                target_q = last_logged_metrics["_target_q"]
                 log_dict["histograms/critic_qt"] = wandb.Histogram(target_q.numpy().reshape(-1))
 
             # Only log encoder LR if encoder is not frozen
@@ -774,23 +787,30 @@ def main(cfg: RLPDDexmgConfig):
             # Enhanced print statement with action magnitudes, gradient norms, and actor LR
             current_actor_lr = agent.actor_opt.param_groups[0]["lr"]
 
-            actor_loss_str = f"actor_loss_base={metrics['train/actor_loss_base']:.4f}"
-
-            print_msg = (
-                f"[{global_step}] {actor_loss_str} "
-                f"critic_loss={metrics['train/critic_loss']:.4f} "
-                f"actor_lr={current_actor_lr:.2e}"
-            )
+            if "train/actor_loss_base" in last_logged_metrics and "train/critic_loss" in last_logged_metrics:
+                actor_loss_str = f"actor_loss_base={last_logged_metrics['train/actor_loss_base']:.4f}"
+                print_msg = (
+                    f"[{global_step}] {actor_loss_str} "
+                    f"critic_loss={last_logged_metrics['train/critic_loss']:.4f} "
+                    f"actor_lr={current_actor_lr:.2e}"
+                )
+            elif "train/critic_loss" in last_logged_metrics:
+                print_msg = (
+                    f"[{global_step}] critic_loss={last_logged_metrics['train/critic_loss']:.4f} "
+                    f"actor_lr={current_actor_lr:.2e}"
+                )
+            else:
+                print_msg = f"[{global_step}] actor_lr={current_actor_lr:.2e} (no updates yet)"
             if action_l1_magnitude is not None and action_l2_magnitude is not None:
                 print_msg += f" action_l1={action_l1_magnitude:.4f} action_l2={action_l2_magnitude:.4f}"
 
             # Add gradient norms to print statement
-            if "train/actor_grad_norm" in metrics:
-                print_msg += f" actor_grad_norm={metrics['train/actor_grad_norm']:.4f}"
+            if "train/actor_grad_norm" in last_logged_metrics:
+                print_msg += f" actor_grad_norm={last_logged_metrics['train/actor_grad_norm']:.4f}"
 
             # Add L2 penalty if active
-            if "train/actor_l2_penalty" in metrics:
-                print_msg += f" l2_penalty={metrics['train/actor_l2_penalty']:.4f}"
+            if "train/actor_l2_penalty" in last_logged_metrics:
+                print_msg += f" l2_penalty={last_logged_metrics['train/actor_l2_penalty']:.4f}"
 
             print(print_msg)
 

@@ -855,6 +855,17 @@ def main(cfg: ResidualTD3DexmgConfig):
     best_eval_success_rate = 0.0
     training_cum_time = 0.0
     episode_count = 0
+    last_logged_metrics: dict = {}
+
+    def _will_log_before_next_update(step: int) -> bool:
+        if step % cfg.log_freq == 0:
+            return True
+        s = step + cfg.num_envs
+        while s % cfg.algo.update_every_n_steps != 0:
+            if s % cfg.log_freq == 0:
+                return True
+            s += cfg.num_envs
+        return False
 
     train_start_time = time.time()
 
@@ -1028,6 +1039,7 @@ def main(cfg: ResidualTD3DexmgConfig):
         if global_step % cfg.algo.update_every_n_steps == 0 or global_step == cfg.num_envs:
             i = 0
             actor_update_cadence = cfg.algo.num_updates_per_iteration // cfg.algo.actor_updates_per_iteration
+            log_this_cycle = _will_log_before_next_update(global_step)
             # Normal training loop - critic is already warmed up
             while i < cfg.algo.num_updates_per_iteration:
                 # --------------------------------------------------------------
@@ -1062,7 +1074,7 @@ def main(cfg: ResidualTD3DexmgConfig):
                     actor_updates += 1
 
                 is_last_update = i == cfg.algo.num_updates_per_iteration - 1
-                should_log = (global_step % cfg.log_freq == 0) and is_last_update
+                should_log = log_this_cycle and is_last_update
 
                 with training_timer.time("gradient_update"):
                     metrics = agent.update(
@@ -1101,6 +1113,7 @@ def main(cfg: ResidualTD3DexmgConfig):
                 if should_log:
                     metrics["data/batch_terminal_R"] = batch["next"]["reward"][~batch["nonterminal"]].mean().item()
                     metrics["data/terminal_share"] = (~batch["nonterminal"]).float().mean().item()
+                    last_logged_metrics = metrics
 
                 i += 1
 
@@ -1128,12 +1141,12 @@ def main(cfg: ResidualTD3DexmgConfig):
             log_dict.update(timing_stats)
 
             # Add metrics, filtering out internal data
-            filtered_metrics = {k: v for k, v in metrics.items() if not k.startswith("_")}
+            filtered_metrics = {k: v for k, v in last_logged_metrics.items() if not k.startswith("_")}
             log_dict.update(filtered_metrics)
 
             # Compute residual action statistics only when logging
-            if "_actions" in metrics:
-                actions = metrics["_actions"]
+            if "_actions" in last_logged_metrics:
+                actions = last_logged_metrics["_actions"]
                 # Compute L1/L2 magnitudes (only during logging to save computation)
                 residual_l1_magnitude = torch.mean(torch.abs(actions)).item()
                 residual_l2_magnitude = torch.mean(torch.square(actions)).item()
@@ -1146,8 +1159,8 @@ def main(cfg: ResidualTD3DexmgConfig):
                 residual_l2_magnitude = None
 
             # Add Q values histogram when available
-            if "_target_q" in metrics:
-                target_q = metrics["_target_q"]
+            if "_target_q" in last_logged_metrics:
+                target_q = last_logged_metrics["_target_q"]
                 log_dict["histograms/critic_qt"] = wandb.Histogram(target_q.numpy().reshape(-1))
 
             if cfg.algo.progressive_clipping_steps > 0:
@@ -1158,29 +1171,31 @@ def main(cfg: ResidualTD3DexmgConfig):
             # Enhanced print statement with residual action magnitudes, gradient norms, and actor LR
             current_actor_lr = agent.actor_opt.param_groups[0]["lr"]
 
-            if "train/actor_loss_base" in metrics:
-                actor_loss_str = f"actor_loss_base={metrics['train/actor_loss_base']:.4f}"
+            if "train/actor_loss_base" in last_logged_metrics:
+                actor_loss_str = f"actor_loss_base={last_logged_metrics['train/actor_loss_base']:.4f}"
                 print_msg = (
                     f"[{global_step}] {actor_loss_str} "
-                    f"critic_loss={metrics['train/critic_loss']:.4f} "
+                    f"critic_loss={last_logged_metrics['train/critic_loss']:.4f} "
                     f"actor_lr={current_actor_lr:.2e}"
                 )
-            else:
+            elif "train/critic_loss" in last_logged_metrics:
                 # During critic warmup, actor might not be updated
                 print_msg = (
-                    f"[{global_step}] critic_loss={metrics['train/critic_loss']:.4f} "
+                    f"[{global_step}] critic_loss={last_logged_metrics['train/critic_loss']:.4f} "
                     f"actor_lr={current_actor_lr:.2e} (actor not updated)"
                 )
+            else:
+                print_msg = f"[{global_step}] actor_lr={current_actor_lr:.2e} (no updates yet)"
             if residual_l1_magnitude is not None and residual_l2_magnitude is not None:
                 print_msg += f" residual_l1={residual_l1_magnitude:.4f} residual_l2={residual_l2_magnitude:.4f}"
 
             # Add gradient norms to print statement
-            if "train/actor_grad_norm" in metrics:
-                print_msg += f" actor_grad_norm={metrics['train/actor_grad_norm']:.4f}"
+            if "train/actor_grad_norm" in last_logged_metrics:
+                print_msg += f" actor_grad_norm={last_logged_metrics['train/actor_grad_norm']:.4f}"
 
             # Add L2 penalty if active
-            if "train/actor_l2_penalty" in metrics:
-                print_msg += f" l2_penalty={metrics['train/actor_l2_penalty']:.4f}"
+            if "train/actor_l2_penalty" in last_logged_metrics:
+                print_msg += f" l2_penalty={last_logged_metrics['train/actor_l2_penalty']:.4f}"
 
             # Add timing percentages to print statement
             if timing_stats:

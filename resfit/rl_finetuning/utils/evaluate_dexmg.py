@@ -168,6 +168,9 @@ def run_dexmg_evaluation(
     video_thread: threading.Thread | None = None
     worker_error: list[BaseException] = []
 
+    done_episodes = 0
+    obs, _ = env.reset()
+
     if record_video:
         parent = Path(str(output_dir or "outputs")) / run_name.split("__")[0]
         parent.mkdir(parents=True, exist_ok=True)
@@ -175,7 +178,7 @@ def run_dexmg_evaluation(
         video_path = parent / vid_name
         fps_val = getattr(env, "fps", 20)
         video_font = ImageFont.load_default()
-        video_queue = queue.Queue()
+        video_queue = queue.Queue(maxsize=16)
 
         def _video_worker() -> None:
             writer = None
@@ -198,17 +201,37 @@ def run_dexmg_evaluation(
                             font=video_font,
                         )
                         writer.append_data(annotated_fr)
+                writer.close()
+                writer = None
             except BaseException as exc:
                 worker_error.append(exc)
+                while True:
+                    try:
+                        video_queue.get_nowait()
+                    except queue.Empty:
+                        break
             finally:
                 if writer is not None:
-                    writer.close()
+                    try:
+                        writer.close()
+                    except BaseException as exc:
+                        if not worker_error:
+                            worker_error.append(exc)
 
         video_thread = threading.Thread(target=_video_worker, daemon=False)
         video_thread.start()
 
-    done_episodes = 0
-    obs, _ = env.reset()
+    def _enqueue_video(item) -> None:
+        assert video_queue is not None and video_thread is not None
+        while True:
+            if worker_error:
+                raise worker_error[0]
+            try:
+                video_queue.put(item, timeout=0.5)
+                return
+            except queue.Full:
+                if not video_thread.is_alive():
+                    raise RuntimeError("Video writer thread terminated unexpectedly")
 
     # Initialize progress display with dots
     progress_dots = ["."] * num_episodes
@@ -281,7 +304,7 @@ def run_dexmg_evaluation(
                     # Enqueue frames for background annotation & encoding ---
                     if record_video and frame_buffer is not None and video_queue is not None:
                         episode_global_idx = done_episodes + 1  # 1-based
-                        video_queue.put(
+                        _enqueue_video(
                             (
                                 frame_buffer[env_idx],
                                 env_idx,
@@ -307,7 +330,12 @@ def run_dexmg_evaluation(
             obs = next_obs
     finally:
         if video_thread is not None and video_queue is not None:
-            video_queue.put(None)
+            while video_thread.is_alive():
+                try:
+                    video_queue.put(None, timeout=0.5)
+                    break
+                except queue.Full:
+                    continue
             video_thread.join()
 
     if worker_error:
