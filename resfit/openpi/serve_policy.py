@@ -32,8 +32,8 @@ class BatchedPolicy(BasePolicy):
         """Map observations with a leading batch dimension to {"actions": (B, horizon, action_dim)}."""
         batch_size = len(obs["prompt"])
         samples = [self._policy._input_transform({k: v[i] for k, v in obs.items()}) for i in range(batch_size)]
-        # Pad to the next power of two, so that only a few batch sizes are ever compiled.
-        padded_size = 1 << (batch_size - 1).bit_length()
+        # Pad to 1, 2 or a multiple of 4, so that only a few batch sizes are ever compiled.
+        padded_size = batch_size if batch_size <= 2 else -(-batch_size // 4) * 4
         samples += samples[:1] * (padded_size - batch_size)
         inputs = jax.tree.map(lambda *xs: jnp.asarray(np.stack(xs)), *samples)
 

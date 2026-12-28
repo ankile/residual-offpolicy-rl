@@ -24,7 +24,7 @@ main() {
   CODE=${CODE:-$SLURM_SUBMIT_DIR}
   CONFIG=${CONFIG:-pi05_libero}
   CHECKPOINT=${CHECKPOINT:-/iris/u/$USER/.cache/openpi/openpi-assets/checkpoints/pi05_libero}
-  WARMUP=${WARMUP:-1 2 4 8 16}
+  WARMUP=${WARMUP:-1 2 4 8 12}
   LOCAL=${LOCAL:-/scr/$USER/resfit}
   UV=${UV:-/iris/u/$USER/.local/bin/uv}
   cd "$CODE"
