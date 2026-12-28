@@ -297,7 +297,7 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
         self._lowdim_deltas: dict[str, tuple[list[int], bool, int, int]] = {}
         self._video_deltas: dict[str, list[int]] = {}
         if delta_timestamps is not None:
-            check_delta_timestamps(delta_timestamps, self.fps, tolerance_s=1e-4)
+            check_delta_timestamps(delta_timestamps, self.fps, tolerance_s=self._tolerance_s)
             self.delta_indices = get_delta_indices(delta_timestamps, self.fps)
             for key, deltas in self.delta_indices.items():
                 if key in self.camera_keys:
@@ -336,16 +336,29 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
                 ep_file_ids.append(fid)
 
             avg_fps_per_file = np.empty(len(unique_paths), dtype=np.float64)
+            num_frames_per_file = np.empty(len(unique_paths), dtype=np.int64)
             for fid, vpath in enumerate(unique_paths):
                 probe = VideoDecoder(vpath, seek_mode="approximate", num_ffmpeg_threads=1)
                 avg_fps_per_file[fid] = float(probe.metadata.average_fps)
+                num_frames_per_file[fid] = len(probe)
 
             self._video_paths[cam_key] = unique_paths
             self._ep_video_file_id[cam_key] = ep_file_ids
             ep_file_ids_np = np.asarray(ep_file_ids, dtype=np.int64)
+            frame_file_ids_np = ep_file_ids_np[ep_ids_np]
             query_ts_np = from_ts_np[ep_ids_np] + timestamps_np
-            frame_fps_np = avg_fps_per_file[ep_file_ids_np[ep_ids_np]]
-            frame_vid_idx_np = np.rint(query_ts_np * frame_fps_np).astype(np.int32)
+            frame_fps_np = avg_fps_per_file[frame_file_ids_np]
+            raw_vid_idx_np = np.rint(query_ts_np * frame_fps_np)
+            frame_limits_np = num_frames_per_file[frame_file_ids_np]
+            out_of_bounds = (~np.isfinite(raw_vid_idx_np)) | (raw_vid_idx_np < 0) | (raw_vid_idx_np >= frame_limits_np)
+            if bool(out_of_bounds.any()):
+                bad_i = int(np.flatnonzero(out_of_bounds)[0])
+                bad_fid = int(frame_file_ids_np[bad_i])
+                raise FrameTimestampError(
+                    f"Query timestamp {query_ts_np[bad_i]} maps to out-of-range frame index "
+                    f"{raw_vid_idx_np[bad_i]} for {unique_paths[bad_fid]} (num_frames={num_frames_per_file[bad_fid]})"
+                )
+            frame_vid_idx_np = raw_vid_idx_np.astype(np.int32)
             self._frame_video_idx[cam_key] = frame_vid_idx_np.tolist()
             self._frame_query_ts[cam_key] = query_ts_np.tolist()
 
@@ -387,6 +400,14 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
             for fid, vpath in enumerate(unique_paths):
                 n_frames = max_frame_per_file[fid] + 1
                 probe_dec = VideoDecoder(vpath, seek_mode="approximate", num_ffmpeg_threads=1)
+                if n_frames <= 0:
+                    cam_tensors.append(torch.empty((0, 0, 0, 0), dtype=torch.uint8))
+                    cam_pts.append(torch.empty(0, dtype=torch.float64))
+                    continue
+                if n_frames > len(probe_dec):
+                    raise FrameTimestampError(
+                        f"Requested {n_frames} frames exceeds video length {len(probe_dec)} in {vpath}"
+                    )
                 sample_frame = probe_dec[0]
                 c, h, w = sample_frame.shape
                 vid_tensor = torch.empty((n_frames, c, h, w), dtype=torch.uint8)
@@ -434,8 +455,9 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
                 fidx_t = torch.tensor(frame_vid_idx[ep_s:ep_e], dtype=torch.long)
                 qts_t = torch.tensor(query_ts_list[ep_s:ep_e], dtype=torch.float64)
                 diffs = (cam_pts[fid][fidx_t] - qts_t).abs()
-                if not bool((diffs < self._tolerance_s).all().item()):
-                    bad_pos = int((diffs >= self._tolerance_s).nonzero(as_tuple=False)[0].item())
+                invalid = ~(diffs < self._tolerance_s)
+                if bool(invalid.any().item()):
+                    bad_pos = int(invalid.nonzero(as_tuple=False)[0].item())
                     raise FrameTimestampError(
                         f"Preloaded timestamp mismatch in {self._video_paths[cam_key][fid]} "
                         f"(ep={ep_idx}, frame={bad_pos}): diff={diffs[bad_pos].item():.6f}s >= "
@@ -532,7 +554,7 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
                     if len(vid_frames) == 1:
                         q_ts = query_ts_list[clamped[0]]
                         pts = fb.pts_seconds[0].item()
-                        if abs(pts - q_ts) >= self._tolerance_s:
+                        if not (abs(pts - q_ts) < self._tolerance_s):
                             raise FrameTimestampError(
                                 f"Timestamp mismatch in {vpath}: queried={q_ts}, loaded={pts}, "
                                 f"tolerance_s={self._tolerance_s}"
@@ -558,7 +580,7 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
                     fb = decoder.get_frames_at(indices=[vid_frame])
                     q_ts = query_ts_list[idx]
                     pts = fb.pts_seconds[0].item()
-                    if abs(pts - q_ts) >= self._tolerance_s:
+                    if not (abs(pts - q_ts) < self._tolerance_s):
                         raise FrameTimestampError(
                             f"Timestamp mismatch in {vpath}: queried={q_ts}, loaded={pts}, "
                             f"tolerance_s={self._tolerance_s}"
@@ -652,11 +674,20 @@ def iter_episodes_torchcodec(
 
             from_ts = float(ep[f"videos/{cam_key}/from_timestamp"])
             query_ts = from_ts + ep_ts
-            frame_indices = np.rint(query_ts * avg_fps).astype(np.int64)
-
             if length == 0:
                 ep_dict[cam_key] = torch.empty((0, 0, 0, 0), dtype=torch.uint8)
                 continue
+
+            raw_indices = np.rint(query_ts * avg_fps)
+            n_vid_frames = len(decoder)
+            out_of_bounds = (~np.isfinite(raw_indices)) | (raw_indices < 0) | (raw_indices >= n_vid_frames)
+            if bool(out_of_bounds.any()):
+                bad_pos = int(np.flatnonzero(out_of_bounds)[0])
+                raise FrameTimestampError(
+                    f"Query timestamp {query_ts[bad_pos]} maps to out-of-range frame index "
+                    f"{raw_indices[bad_pos]} for {vpath} (ep={ep_idx}, frame={bad_pos}, num_frames={n_vid_frames})"
+                )
+            frame_indices = raw_indices.astype(np.int64)
 
             start_frame = int(frame_indices[0])
             if np.array_equal(frame_indices, np.arange(start_frame, start_frame + length, dtype=np.int64)):
@@ -666,8 +697,9 @@ def iter_episodes_torchcodec(
 
             qts_t = torch.from_numpy(query_ts).to(dtype=fb.pts_seconds.dtype)
             diffs = (fb.pts_seconds - qts_t).abs()
-            if not bool((diffs < tolerance_s).all().item()):
-                bad_pos = int((diffs >= tolerance_s).nonzero(as_tuple=False)[0].item())
+            invalid = ~(diffs < tolerance_s)
+            if bool(invalid.any().item()):
+                bad_pos = int(invalid.nonzero(as_tuple=False)[0].item())
                 raise FrameTimestampError(
                     f"Timestamp mismatch in {vpath} (ep={ep_idx}, frame={bad_pos}): "
                     f"queried={query_ts[bad_pos]}, loaded={fb.pts_seconds[bad_pos].item()}, "
