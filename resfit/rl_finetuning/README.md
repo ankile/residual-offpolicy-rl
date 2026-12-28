@@ -5,12 +5,13 @@
 Run this command from the root:
 
 ```bash
+git submodule update --init
 uv sync
 ```
 
 This installs LeRobot, Robosuite, and DexMimicGen, as well as the other dependencies we need. See the [main README](../../README.md) for the full setup.
 
-This should in theory set everython up and make you ready to launch commands. The required data from Robomimic/DexMimicGen I've already converted into the LeRobot format and upload to Huggingface, so that should be no problem. However, to ensure you don't get any throttling errors when downloading the data, please run:
+This should in theory set everything up and make you ready to launch commands. The required data from Robomimic/DexMimicGen I've already converted into the LeRobot format and uploaded to Hugging Face. It needs one more conversion on your machine, see "Convert the datasets" in the [main README](../../README.md). However, to ensure you don't get any throttling errors when downloading the data, please run:
 
 ```bash
 uv run hf auth login
@@ -61,10 +62,11 @@ uv run python -m resfit.lerobot.scripts.train_bc_dexmg \
     --wandb_enable
 ```
 
-step 2: then run residual RL
+step 2: then run residual RL, with the run ID from step 1
 ```
 uv run python -m resfit.rl_finetuning.scripts.train_residual_td3 \
     --config-name=residual_td3_box_clean_config \
+    base_policy.pretrained_path=dexmg-box-clean-bc/YOUR_RUN_ID \
     algo.n_step=3 \
     algo.num_updates_per_iteration=8 \
     algo.buffer_size=300_000 \
