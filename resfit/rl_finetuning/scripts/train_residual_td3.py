@@ -127,8 +127,11 @@ if ONLINE_HF_REPO is not None:
 _CACHE_ROOT = Path(os.environ.get("CACHE_DIR", ".")).expanduser().resolve()
 
 # Dedicated sub-folders for the different cache types -----------------------
-OFFLINE_CACHE_DIR = _CACHE_ROOT / "offline_buffer_cache"
-ONLINE_CACHE_DIR = _CACHE_ROOT / "online_buffer_cache"
+# ``BUFFER_CACHE_DIR`` puts the replay buffers elsewhere, e.g. on a local disk: the online one is saved at its full
+# capacity, about 16 GB for 200k transitions.
+_BUFFER_CACHE_ROOT = Path(os.environ.get("BUFFER_CACHE_DIR", _CACHE_ROOT)).expanduser().resolve()
+OFFLINE_CACHE_DIR = _BUFFER_CACHE_ROOT / "offline_buffer_cache"
+ONLINE_CACHE_DIR = _BUFFER_CACHE_ROOT / "online_buffer_cache"
 
 
 # -----------------------------------------------------------------------------

@@ -5,14 +5,16 @@
 #   sbatch --gres=gpu:a40:1 --output=<dir>/%x-%j.out slurm/with_openpi_server.sh \
 #       bash slurm/train_libero.sh {port} <run dir> libero_90/0 seed=1 [more config overrides]
 #
-# HF_LEROBOT_HOME (converted demonstrations) must be set. A requeued job starts over, but reuses the replay buffers
-# that were already collected in the run directory.
+# HF_LEROBOT_HOME (converted demonstrations) must be set. A requeued job starts over.
 set -euo pipefail
 
 port=$1 run_dir=$2 task=$3
 shift 3
 : "${HF_LEROBOT_HOME:?}"
-export CACHE_DIR=$run_dir
+# Checkpoints go to the run directory; the replay buffers (about 16 GB) stay on the node's local disk.
+export CACHE_DIR=$run_dir BUFFER_CACHE_DIR=$LOCAL/buffers/$SLURM_JOB_ID
+rm -rf "$BUFFER_CACHE_DIR"
+trap 'rm -rf "$BUFFER_CACHE_DIR"' EXIT
 mkdir -p "$run_dir" "$HF_LEROBOT_HOME/local"
 
 (
