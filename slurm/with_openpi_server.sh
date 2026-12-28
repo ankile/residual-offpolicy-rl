@@ -28,21 +28,21 @@ main() {
   LOCAL=${LOCAL:-/scr/$USER/resfit}
   UV=${UV:-/iris/u/$USER/.local/bin/uv}
   cd "$CODE"
-  mkdir -p "$LOCAL"
+  mkdir -p "$LOCAL/checkpoints"
   echo "host $(hostname), job ${SLURM_JOB_ID:-none}, code $(git rev-parse --short HEAD), started $(date)"
   nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader
 
   export UV_CACHE_DIR=$LOCAL/uv-cache UV_PYTHON_INSTALL_DIR=$LOCAL/uv-python UV_PYTHON_PREFERENCE=only-managed
   export GIT_LFS_SKIP_SMUDGE=1 MUJOCO_GL=egl PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-  # The environments install this checkout in editable mode, so they are specific to it.
-  local key openpi_env
-  key=$(printf '%s' "$CODE" | cat - uv.lock third_party/openpi/uv.lock | sha1sum | cut -c1-10)
+  # The environments hold only third-party packages, so that all checkouts with the same locks share them.
+  local key openpi_env openpi_path=$CODE:$CODE/third_party/openpi/src:$CODE/third_party/openpi/packages/openpi-client/src
+  key=$(cat uv.lock third_party/openpi/uv.lock | sha1sum | cut -c1-10)
   openpi_env=$LOCAL/venvs/openpi-$key
   export UV_PROJECT_ENVIRONMENT=$LOCAL/venvs/libero-$key
   (
     flock 9  # jobs on the same node set up one at a time
-    UV_PROJECT_ENVIRONMENT=$openpi_env "$UV" sync -q --frozen --no-dev --project third_party/openpi
-    "$UV" sync -q --frozen --no-default-groups --group libero
+    UV_PROJECT_ENVIRONMENT=$openpi_env "$UV" sync -q --frozen --no-dev --no-install-workspace --project third_party/openpi
+    "$UV" sync -q --frozen --no-install-project --no-default-groups --group libero
     "$UV_PROJECT_ENVIRONMENT/bin/python" - "$LOCAL/libero-assets" <<'PY'
 import sys
 from pathlib import Path
@@ -63,7 +63,7 @@ PY
   local python=$UV_PROJECT_ENVIRONMENT/bin/python server
   PORT=$("$python" -c "import socket; s = socket.socket(); s.bind(('', 0)); print(s.getsockname()[1])")
   # Leave GPU memory to PyTorch and the renderer: allocate on demand instead of 75% up front.
-  XLA_PYTHON_CLIENT_PREALLOCATE=false "$openpi_env/bin/python" -m resfit.openpi.serve_policy \
+  PYTHONPATH=$openpi_path XLA_PYTHON_CLIENT_PREALLOCATE=false "$openpi_env/bin/python" -m resfit.openpi.serve_policy \
     --config "$CONFIG" --checkpoint "$LOCAL/checkpoints/$CONFIG" --port "$PORT" --warmup-batch-sizes $WARMUP &
   server=$!
   trap 'kill $server 2>/dev/null || true' EXIT
