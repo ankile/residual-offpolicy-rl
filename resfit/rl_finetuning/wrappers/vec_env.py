@@ -49,8 +49,8 @@ class VectorizedEnvWrapper:
         obs = self._convert_obs_to_torch(obs, self.device)
         return obs, info
 
-    def step(self, actions):
-        obs, rewards, terminated, truncated, info = self.vec_env.step(actions)
+    def step(self, actions: torch.Tensor):
+        obs, rewards, terminated, truncated, info = self.vec_env.step(actions.cpu().numpy())
         self._last_obs = obs
 
         # Convert to torch tensors

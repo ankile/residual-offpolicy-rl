@@ -29,7 +29,7 @@ def evaluate(task_name: str, args: argparse.Namespace) -> dict:
     target = [len(range(i, args.num_episodes, args.num_envs)) for i in range(args.num_envs)]
     obs, _ = env.reset()
     while any(len(done) < n for done, n in zip(episodes, target, strict=True)):
-        obs, _, terminated, truncated, info = env.step(policy.select_action(obs).numpy())
+        obs, _, terminated, truncated, info = env.step(policy.select_action(obs))
         finished = (terminated | truncated).nonzero().flatten().tolist()
         policy.reset(env_ids=finished)
         for i in finished:
