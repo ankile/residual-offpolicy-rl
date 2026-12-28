@@ -33,15 +33,15 @@ import numpy as np
 import tensordict
 import torch
 import torchrl
-from lerobot.datasets.lerobot_dataset import LeRobotDataset
+from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
 from omegaconf import OmegaConf
 from tensordict import TensorDict
-from torch.utils.data import DataLoader
 from torchrl.data import LazyTensorStorage, ReplayBuffer, TensorDictPrioritizedReplayBuffer
 from tqdm import tqdm
 
 import wandb
 from resfit.dexmg.environments.dexmg import create_vectorized_env
+from resfit.lerobot.dataset.fast_dataset import iter_episodes_torchcodec
 from resfit.lerobot.policies.act.configuration_act import ACTConfig
 from resfit.lerobot.policies.act.modeling_act import ACTPolicy
 from resfit.lerobot.utils.load_policy import load_policy, resolve_policy_path
@@ -238,13 +238,13 @@ def main(cfg: ResidualTD3DexmgConfig):
     else:
         raise ValueError(f"Unknown base policy type: {type(base_cfg)}")
 
-    # Load dataset and get normalization functions early
-    print("Loading dataset and setting up normalization...")
-    dataset = LeRobotDataset(cfg.offline_data.name)
+    # Load dataset metadata and get normalization functions early
+    print("Loading dataset metadata and setting up normalization...")
+    dataset_meta = LeRobotDatasetMetadata(cfg.offline_data.name)
 
     # Create action scaler from dataset statistics
     action_scaler = ActionScaler.from_dataset_stats(
-        action_stats=dataset.meta.stats["action"],
+        action_stats=dataset_meta.stats["action"],
         action_scale=cfg.agent.actor.action_scale,
         min_range_per_dim=cfg.offline_data.min_action_range,
         device=device,
@@ -252,7 +252,7 @@ def main(cfg: ResidualTD3DexmgConfig):
 
     # Create state standardizer from dataset statistics
     state_standardizer = StateStandardizer.from_dataset_stats(
-        state_stats=dataset.meta.stats["observation.state"],
+        state_stats=dataset_meta.stats["observation.state"],
         min_std=cfg.offline_data.min_state_std,
         device=device,
     )
@@ -461,20 +461,20 @@ def main(cfg: ResidualTD3DexmgConfig):
     # Offline data is required for normalization, but can be unused for training if offline_fraction=0
     assert cfg.offline_data is not None and cfg.offline_data.num_episodes is not None
 
-    # Dataset and normalization already loaded above - use existing dataset
+    # Dataset metadata and normalization already loaded above
 
     # Use actual dataset metadata for precise buffer sizing
     if cfg.offline_data.num_episodes is not None:
         # Only use subset of episodes if specified
         total_frames = sum(
-            dataset.meta.episodes[ep_idx]["length"]
-            for ep_idx in range(min(cfg.offline_data.num_episodes, dataset.meta.total_episodes))
+            dataset_meta.episodes[ep_idx]["length"]
+            for ep_idx in range(min(cfg.offline_data.num_episodes, dataset_meta.total_episodes))
         )
         num_episodes = cfg.offline_data.num_episodes
     else:
         # Use entire dataset
-        total_frames = dataset.meta.total_frames
-        num_episodes = dataset.meta.total_episodes
+        total_frames = dataset_meta.total_frames
+        num_episodes = dataset_meta.total_episodes
 
     # Calculate transitions: each episode contributes (episode_length - 1) transitions
     estimated_transitions = max(0, total_frames - num_episodes)
@@ -511,7 +511,7 @@ def main(cfg: ResidualTD3DexmgConfig):
     # Convert offline dataset episodes into transitions and fill buffer
     # ------------------------------------------------------------------
     def _populate_offline_buffer(
-        dataset: LeRobotDataset,
+        dataset_meta: LeRobotDatasetMetadata,
         rb: ReplayBuffer,
         image_keys: list[str],
         num_episodes: int | None = None,
@@ -519,7 +519,7 @@ def main(cfg: ResidualTD3DexmgConfig):
         base_policy: ACTPolicy | None = None,
     ) -> int:
         """
-        Iterates through *dataset* sequentially, converts consecutive frames
+        Iterates through episodes sequentially via TorchCodec, converts consecutive frames
         into residual RL transitions and pushes them into *rb*.
 
         Two modes:
@@ -536,94 +536,91 @@ def main(cfg: ResidualTD3DexmgConfig):
         if use_base_policy_for_base_actions and base_policy is None:
             raise ValueError("base_policy must be provided when use_base_policy_for_base_actions=True")
 
-        # Populate buffer from pre-loaded dataset
-        print("Populating offline buffer from dataset...")
-        loader = DataLoader(dataset, batch_size=1, shuffle=False, num_workers=0)
+        print("Populating offline buffer from dataset via TorchCodec...")
+        extra_image_keys = (
+            list(base_policy.config.image_features.keys())
+            if use_base_policy_for_base_actions
+            else None
+        )
+        all_cam_keys = list(dict.fromkeys([*image_keys, *(extra_image_keys or [])]))
+        n_eps = (
+            dataset_meta.total_episodes
+            if num_episodes is None
+            else min(num_episodes, dataset_meta.total_episodes)
+        )
 
-        episode_cache: dict[int, dict] = {}
         transitions = 0
-        step_id = 0
 
-        for sample in tqdm(loader, desc="Processing offline dataset"):
-            ep_idx = int(sample["episode_index"].item())
-            if num_episodes is not None and ep_idx == num_episodes:
-                break
+        for ep in tqdm(
+            iter_episodes_torchcodec(
+                dataset_meta,
+                image_keys=image_keys,
+                num_episodes=num_episodes,
+                extra_image_keys=extra_image_keys,
+            ),
+            total=n_eps,
+            desc="Processing offline dataset",
+        ):
+            ep_len = ep["length"]
+            if ep_len == 0:
+                continue
 
-            # ------------------------------------------------------------------
-            # Build observation and action directly for replay buffer ----------
-            # ------------------------------------------------------------------
-            # Extract data and keep on CPU (replay buffer uses CPU storage)
-            _gt_action: torch.Tensor = sample["action"].float().squeeze(0)
-            gt_action_scaled = action_scaler.scale(_gt_action)
-            done_flag = bool(sample["next.done"].item())
+            # Batch-normalize the whole episode once on CPU
+            raw_states = ep["observation.state"].float()
+            states_std = state_standardizer.standardize(raw_states)
+            gt_actions_scaled = action_scaler.scale(ep["action"].float())
+            dones = ep["next.done"]
 
-            # Generate base action based on the selected mode
-            if use_base_policy_for_base_actions:
-                # Use base policy to generate base action from current observation
-                # Build raw observation first for base policy inference
-                raw_obs = {}
-                for k in sample:
-                    if "observation" in k:
-                        raw_obs[k] = sample[k].to(device)  # Keep batch dimension for base policy
+            prev_obs = None
+            prev_action_scaled = None
 
-                # Get base action from base policy
-                with torch.no_grad():
-                    base_action = base_policy.select_action(raw_obs)
-                base_action_scaled = action_scaler.scale(base_action.squeeze(0).cpu())
-            else:
-                # Use GT action as base action (original behavior)
-                base_action_scaled = gt_action_scaled
+            for t in range(ep_len):
+                gt_action_scaled = gt_actions_scaled[t]
+                done_flag = bool(dones[t].item())
 
-            # Build observation dict directly in target format
-            curr_obs = {
-                "observation.state": state_standardizer.standardize(sample["observation.state"].float().squeeze(0)),
-                "observation.base_action": base_action_scaled,
-            }
-            for k in image_keys:
-                curr_obs[k] = sample[k].squeeze(0)
+                # Generate base action based on the selected mode
+                if use_base_policy_for_base_actions:
+                    raw_obs = {"observation.state": raw_states[t : t + 1].to(device)}
+                    for k in all_cam_keys:
+                        raw_obs[k] = ep[k][t : t + 1].float().div_(255.0).to(device)
+                    with torch.no_grad():
+                        base_action = base_policy.select_action(raw_obs)
+                    base_action_scaled = action_scaler.scale(base_action.squeeze(0).cpu())
+                else:
+                    base_action_scaled = gt_action_scaled
 
-            # Convert images to uint8 for memory-efficient storage
-            to_uint8(curr_obs, image_keys)
+                # Images from iter_episodes_torchcodec are already uint8
+                curr_obs = {
+                    "observation.state": states_std[t],
+                    "observation.base_action": base_action_scaled,
+                }
+                for k in image_keys:
+                    curr_obs[k] = ep[k][t]
 
-            # ------------------------------------------------------------------
-            # If we already cached the *previous* frame for this episode we can
-            # create transitions now.
-            # ------------------------------------------------------------------
-            if ep_idx in episode_cache:
-                # Create transitions for each combination of prev and current variants
-                prev_obs = episode_cache[ep_idx]["obs"]
-                prev_action_scaled = episode_cache[ep_idx]["action"]
-                transition = TensorDict(
-                    {
-                        "obs": TensorDict(prev_obs, batch_size=[]),
-                        "action": prev_action_scaled,
-                        "next": TensorDict(
-                            {
-                                "obs": TensorDict(curr_obs, batch_size=[]),
-                                "done": torch.tensor(done_flag, dtype=torch.bool),
-                                "reward": torch.tensor(float(done_flag), dtype=torch.float32),
-                            },
-                            batch_size=[],
-                        ),
-                        "_priority": torch.tensor(10.0, dtype=torch.float32),  # High initial priority for new samples
-                    },
-                    batch_size=[],
-                ).unsqueeze(0)
+                # Pair with previous frame in this episode (one transition per rb.add for MultiStepTransform)
+                if prev_obs is not None:
+                    transition = TensorDict(
+                        {
+                            "obs": TensorDict(prev_obs, batch_size=[]),
+                            "action": prev_action_scaled,
+                            "next": TensorDict(
+                                {
+                                    "obs": TensorDict(curr_obs, batch_size=[]),
+                                    "done": torch.tensor(done_flag, dtype=torch.bool),
+                                    "reward": torch.tensor(float(done_flag), dtype=torch.float32),
+                                },
+                                batch_size=[],
+                            ),
+                            "_priority": torch.tensor(10.0, dtype=torch.float32),
+                        },
+                        batch_size=[],
+                    ).unsqueeze(0)
 
-                rb.add(transition)
-                transitions += 1
+                    rb.add(transition)
+                    transitions += 1
 
-                step_id += 1
-            else:
-                step_id = 0
-
-            # Cache current frame for pairing with the next one ---------------
-            episode_cache[ep_idx] = {
-                "obs": curr_obs,
-                "action": gt_action_scaled,
-                "done": done_flag,
-                "step_id": step_id,
-            }
+                prev_obs = curr_obs
+                prev_action_scaled = gt_action_scaled
 
         # Log final statistics
         print(f"Added {transitions} transitions")
@@ -687,7 +684,7 @@ def main(cfg: ResidualTD3DexmgConfig):
 
         if not loaded_from_cache:
             added = _populate_offline_buffer(
-                dataset=dataset,
+                dataset_meta=dataset_meta,
                 rb=offline_rb,
                 image_keys=image_keys,
                 num_episodes=cfg.offline_data.num_episodes,
@@ -886,7 +883,15 @@ def main(cfg: ResidualTD3DexmgConfig):
 
             # Only update critic during warmup (update_actor=False)
             with training_timer.time("gradient_update"):
-                metrics = agent.update(batch, stddev=0.0, update_actor=False, bc_batch=None, ref_agent=agent)
+                metrics = agent.update(
+                    batch,
+                    stddev=0.0,
+                    update_actor=False,
+                    bc_batch=None,
+                    ref_agent=agent,
+                    log_metrics=(i % 100 == 0),
+                    compute_td_errors=(cfg.algo.sampling_strategy == "prioritized_replay"),
+                )
 
             # Update priorities for prioritized experience replay
             if cfg.algo.sampling_strategy == "prioritized_replay" and "_td_errors" in metrics:
@@ -1056,8 +1061,19 @@ def main(cfg: ResidualTD3DexmgConfig):
 
                     actor_updates += 1
 
+                is_last_update = i == cfg.algo.num_updates_per_iteration - 1
+                should_log = (global_step % cfg.log_freq == 0) and is_last_update
+
                 with training_timer.time("gradient_update"):
-                    metrics = agent.update(batch, stddev, update_actor, bc_batch=None, ref_agent=agent)
+                    metrics = agent.update(
+                        batch,
+                        stddev,
+                        update_actor,
+                        bc_batch=None,
+                        ref_agent=agent,
+                        log_metrics=should_log,
+                        compute_td_errors=(cfg.algo.sampling_strategy == "prioritized_replay"),
+                    )
 
                 # Update priorities for prioritized experience replay
                 if cfg.algo.sampling_strategy == "prioritized_replay" and "_td_errors" in metrics:
@@ -1082,8 +1098,9 @@ def main(cfg: ResidualTD3DexmgConfig):
                         # Online-only training - update only online buffer
                         online_rb.update_tensordict_priority(batch)
 
-                metrics["data/batch_terminal_R"] = batch["next"]["reward"][~batch["nonterminal"]].mean()
-                metrics["data/terminal_share"] = (~batch["nonterminal"]).float().mean()
+                if should_log:
+                    metrics["data/batch_terminal_R"] = batch["next"]["reward"][~batch["nonterminal"]].mean().item()
+                    metrics["data/terminal_share"] = (~batch["nonterminal"]).float().mean().item()
 
                 i += 1
 

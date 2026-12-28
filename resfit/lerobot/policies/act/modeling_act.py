@@ -161,11 +161,6 @@ class ACTPolicy(PreTrainedPolicy):
         """
         self.eval()
 
-        batch = self.normalize_inputs(batch)
-        if self.config.image_features:
-            batch = dict(batch)  # shallow copy so that adding a key doesn't modify the original
-            batch["observation.images"] = [batch[key] for key in self.config.image_features]
-
         # Pick any tensor in the batch dictionary to determine the batch dimension. Some entries
         # (e.g. "observation.images") are *lists* of tensors, so we skip those.
         batch_size = None
@@ -181,6 +176,11 @@ class ACTPolicy(PreTrainedPolicy):
         # Case 1: temporal ensembling (n_action_steps must be 1 in this mode)
         # ------------------------------------------------------------------
         if self.config.temporal_ensemble_coeff is not None:
+            batch = self.normalize_inputs(batch)
+            if self.config.image_features:
+                batch = dict(batch)  # shallow copy so that adding a key doesn't modify the original
+                batch["observation.images"] = [batch[key] for key in self.config.image_features]
+
             # Ensure we have an ensembler per environment.
             self._ensure_temporal_ensemblers(batch_size)
 
@@ -204,6 +204,11 @@ class ACTPolicy(PreTrainedPolicy):
         # Identify environments that require a new action chunk (empty queue).
         envs_needing_chunk = [idx for idx, q in enumerate(self._action_queues) if len(q) == 0]
         if envs_needing_chunk:
+            batch = self.normalize_inputs(batch)
+            if self.config.image_features:
+                batch = dict(batch)  # shallow copy so that adding a key doesn't modify the original
+                batch["observation.images"] = [batch[key] for key in self.config.image_features]
+
             # Forward the entire batch once- cheaper than slicing inputs multiple times.
             # We only *use* the chunks for envs with empty queues.
             actions_seq = self.model(batch)[0][:, : self.config.n_action_steps]  # (B, n_steps, act_dim)
