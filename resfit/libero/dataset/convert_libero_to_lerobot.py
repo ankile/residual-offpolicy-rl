@@ -40,6 +40,8 @@ def dataset_repo_id(task_name: str) -> str:
 def load_demo_scene(env, model_xml: str) -> None:
     """Load a demo's own model, whose fixture poses are not part of the simulator state."""
     model_xml = re.sub(r'file="[^"]*/chiliocosm/assets/', f'file="{get_assets_path()}/', model_xml)
+    # LIBERO renamed this object after recording the demos (same mesh and collision shapes).
+    model_xml = model_xml.replace('"salad_dressing_1', '"new_salad_dressing_1')
     env.reset()
     env.reset_from_xml_string(postprocess_model_xml(model_xml))
     env.sim.reset()
