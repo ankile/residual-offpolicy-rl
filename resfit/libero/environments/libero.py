@@ -113,7 +113,10 @@ class LiberoEnv(gym.Env):
         self.metadata = {"render_modes": ["rgb_array"], "render_fps": FPS, "horizon": self.max_episode_steps}
         self.render_mode = "rgb_array"
 
-        self.init_states = None if init_state_ids is None else get_init_states(task_name)[list(init_state_ids)]
+        self.init_states = None
+        if init_state_ids is not None:
+            all_states = get_init_states(task_name)
+            self.init_states = [all_states[i % len(all_states)] for i in init_state_ids]
         self._next_init_state = 0
         self._episode_steps = 0
 
@@ -175,15 +178,15 @@ def create_vectorized_env(
     *,
     seed: int,
     device: str = "cpu",
-    num_init_states: int | None = None,
+    num_eval_episodes: int | None = None,
     camera_size: int = 84,
     debug: bool = False,
     video_key: str = "observation.images.agentview",
 ) -> VectorizedEnvWrapper:
     """Create `num_envs` copies of a task.
 
-    With `num_init_states`, the first that many benchmark initial states are dealt out round-robin, so that episode j
-    of environment i starts from state i + j * num_envs. Without, scenes are sampled at random.
+    With `num_eval_episodes`, that many episodes are dealt out round-robin, so that episode j of environment i starts
+    from benchmark initial state i + j * num_envs (modulo the 50 there are). Without, scenes are sampled at random.
     """
     gpu_ids = visible_gpu_ids() or [0]
     env_fns = [
@@ -191,7 +194,7 @@ def create_vectorized_env(
             task_name,
             {
                 "seed": seed + i,
-                "init_state_ids": None if num_init_states is None else range(i, num_init_states, num_envs),
+                "init_state_ids": None if num_eval_episodes is None else range(i, num_eval_episodes, num_envs),
                 "camera_size": camera_size,
                 "render_gpu_device_id": gpu_ids[i % len(gpu_ids)],
             },

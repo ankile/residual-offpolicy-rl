@@ -20,7 +20,7 @@ from resfit.openpi.policy import OpenPIPolicy
 def evaluate(task_name: str, args: argparse.Namespace) -> dict:
     start = time.perf_counter()
     env = create_vectorized_env(
-        task_name, args.num_envs, seed=args.seed, num_init_states=args.num_episodes, debug=args.debug
+        task_name, args.num_envs, seed=args.seed, num_eval_episodes=args.num_episodes, debug=args.debug
     )
     policy = OpenPIPolicy(args.host, args.port, get_task(task_name).language, args.replan_steps)
 

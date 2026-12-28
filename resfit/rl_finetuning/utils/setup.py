@@ -88,7 +88,7 @@ def make_env(
             cfg.task,
             num_envs,
             seed=LIBERO_EVAL_SEED if evaluation else cfg.seed,
-            num_init_states=cfg.eval_num_episodes if evaluation else None,
+            num_eval_episodes=cfg.eval_num_episodes if evaluation else None,
             device=device,
             debug=cfg.debug,
             video_key=cfg.video_key,
