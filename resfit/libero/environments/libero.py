@@ -7,7 +7,6 @@ examples/libero/main.py, so that the released openpi LIBERO checkpoints see the 
 from __future__ import annotations
 
 import math
-import os
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -16,19 +15,11 @@ import cv2
 import gymnasium as gym
 import numpy as np
 
-# LIBERO writes its install paths to a config file, by default in the home directory. Keep one per environment, so
-# that installs on different machines or in different venvs cannot pick up each other's paths.
-os.environ.setdefault("LIBERO_CONFIG_PATH", str(Path(sys.prefix) / "libero_config"))
+from libero.libero.benchmark import Task, get_benchmark
+from libero.libero.envs import OffScreenRenderEnv
+from openpi_client import image_tools
 
-from libero.libero.benchmark import Task, get_benchmark  # noqa: E402
-from libero.libero.envs import OffScreenRenderEnv  # noqa: E402
-from openpi_client import image_tools  # noqa: E402
-
-from resfit.rl_finetuning.wrappers.vec_env import (  # noqa: E402
-    VectorizedEnvWrapper,
-    make_vector_env,
-    visible_gpu_ids,
-)
+from resfit.rl_finetuning.wrappers.vec_env import VectorizedEnvWrapper, make_vector_env, visible_gpu_ids
 
 CAMERAS = ("agentview", "robot0_eye_in_hand")
 # Images for the base policy (uint8, HWC, 224x224), in the order (third-person, wrist). The RL networks use the

@@ -33,6 +33,7 @@ main() {
   nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader
 
   export UV_CACHE_DIR=$LOCAL/uv-cache UV_PYTHON_INSTALL_DIR=$LOCAL/uv-python UV_PYTHON_PREFERENCE=only-managed
+  export LOCAL HF_HOME=$LOCAL/huggingface
   export GIT_LFS_SKIP_SMUDGE=1 MUJOCO_GL=egl PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
   # The environments hold only third-party packages, so that all checkouts with the same locks share them.
   local key openpi_env openpi_path=$CODE:$CODE/third_party/openpi/src:$CODE/third_party/openpi/packages/openpi-client/src
@@ -47,7 +48,7 @@ main() {
 import sys
 from pathlib import Path
 
-import resfit.libero.environments.libero  # noqa: F401  (sets the LIBERO config location)
+import resfit.libero  # noqa: F401  (sets the LIBERO config location)
 import libero.libero
 from huggingface_hub import snapshot_download
 

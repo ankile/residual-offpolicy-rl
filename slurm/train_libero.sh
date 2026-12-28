@@ -17,7 +17,15 @@ mkdir -p "$run_dir" "$HF_LEROBOT_HOME/local"
 
 (
   flock 9
-  [ -d "$HF_LEROBOT_HOME/local/$task" ] || python -m resfit.libero.dataset.convert_libero_to_lerobot --task "$task"
+  if [ ! -d "$HF_LEROBOT_HOME/local/$task" ]; then
+    # Converting writes thousands of small files, so do it on the node's local disk and copy the result.
+    staging=$(mktemp -d "$LOCAL/convert.XXXXXX")
+    HF_LEROBOT_HOME=$staging python -m resfit.libero.dataset.convert_libero_to_lerobot --task "$task"
+    mkdir -p "$(dirname "$HF_LEROBOT_HOME/local/$task")"
+    rsync -a --delete "$staging/local/$task/" "$HF_LEROBOT_HOME/local/$task.copying/"
+    mv "$HF_LEROBOT_HOME/local/$task.copying" "$HF_LEROBOT_HOME/local/$task"
+    rm -r "$staging"
+  fi
 ) 9> "$HF_LEROBOT_HOME/local/${task//\//_}.lock"
 
 python -m resfit.rl_finetuning.scripts.train_residual_td3 --config-name=residual_td3_libero_config \
