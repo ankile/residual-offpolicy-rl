@@ -1,0 +1,168 @@
+<title>Residual RL on pi0.5</title>
+<meta name="claude:search" content="Results page for residual off-policy RL finetuning of the pi0.5 robot policy on LIBERO-90 simulation tasks. Shows success before and after training per task, learning curves, and published PLD and DSRL curves for reference. Charts with hover values and data tables.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f7f7f8,#1b1d20);--ink:light-dark(#16181b,#eceef0);--mute:light-dark(#555b63,#a0a7af);--grid:light-dark(#dcdee1,#2c2f34);--ours:light-dark(#e04a00,#f0642a);--pld:light-dark(#257de0,#338ced);--dsrl:light-dark(#008f78,#00a888);--other:light-dark(#8b9199,#737a83)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band>*{max-width:1200px;margin-inline:auto}
+h1{font-weight:500;font-size:clamp(30px,4.6vw,50px);line-height:1.06;letter-spacing:-.02em;margin-block:0 14px;text-wrap:balance}
+h2{font-weight:500;font-size:clamp(22px,2.6vw,30px);line-height:1.15;letter-spacing:-.01em;margin-block:0 8px;text-wrap:balance}
+h3{font-weight:500;font-size:15px;line-height:1.3;margin:0}
+p{max-width:68ch;margin-block:0 14px}.band>p{margin-left:max(0px,calc((100% - 1200px)/2))}
+.note{color:var(--mute);font-size:14px;line-height:1.5}
+a{color:inherit;text-underline-offset:3px}
+.panel{background:var(--panel);border-radius:6px;padding:clamp(14px,2vw,24px)}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--mute);margin-bottom:14px}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{flex:none;width:18px;height:0;border-top:2.5px solid var(--c)}.key i.dash{border-top:2px dashed var(--mute)}.key i.dot{width:10px;height:10px;border:0;border-radius:50%;background:var(--c)}.key i.tick{width:3px;height:14px;border:0;background:var(--ink)}.key i.ci{height:8px;border:0;border-radius:4px;background:var(--c);opacity:.25}
+.row{display:grid;grid-template-columns:minmax(0,21rem) minmax(0,1fr) 7.5rem;gap:4px 20px;align-items:center;padding-block:9px;border-top:1px solid var(--grid)}
+.row:first-child{border:0}.row small{display:block;color:var(--mute);font-size:13px;line-height:1.35}.row b{font-weight:500;line-height:1.3;display:block}
+.track{position:relative;height:26px;background:linear-gradient(var(--grid),var(--grid)) 0 50%/100% 1px no-repeat}
+.track>*{position:absolute;top:50%;transform:translate(-50%,-50%)}
+.tick{width:3px;height:18px;background:var(--ink)}
+.move{height:3px;background:var(--ours);transform:translateY(-50%)}
+.ci{height:12px;border-radius:6px;background:var(--ours);opacity:.22;transform:translateY(-50%)}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--ours);box-shadow:0 0 0 2px var(--panel)}
+.val{font-size:17px;font-weight:500;white-space:nowrap}.val span{color:var(--mute);font-weight:400}
+.scale{color:var(--mute);font-size:13px;padding-block:0 4px}.scale .track{background:none;height:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr))}
+.grid.three{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.fig small{display:block;color:var(--mute);font-size:13px;line-height:1.35;min-height:2.7em;margin-block:2px 6px}
+#curves small{min-height:4.05em}
+svg{display:block;width:100%;overflow:visible;touch-action:pan-y}svg text{font:12.5px Geist,system-ui,sans-serif;fill:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,td{text-align:start;vertical-align:top;padding:9px 16px 9px 0;border-top:1px solid var(--grid)}th{font-weight:500}thead th{border:0;color:var(--mute)}td.n{font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}details{margin-top:14px}summary{cursor:pointer;padding-block:11px;font-weight:500}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;padding:7px 10px;border-radius:5px;max-width:260px}#tip div{white-space:pre-wrap}#tip b{font-weight:600}
+@media(max-width:700px){.row{grid-template-columns:minmax(0,1fr) auto}.row .track{grid-column:1/-1;grid-row:2;margin-inline:8px}.scale>:first-child,.scale>:last-child{display:none}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td,.stack th{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);white-space:normal}.stack th{padding-inline-start:0}.stack tr+tr{border-top:1px solid var(--grid)}}
+</style>
+
+<section class="band">
+<h1>Residual RL lifts pi0.5 from 64–76% to over 90% on its first three LIBERO tasks</h1>
+<p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. Ten tasks are planned. Runs are still going, with one seed each, so these are early numbers.</p>
+<div class="panel">
+<div class="key"><span><i class="tick"></i>pi0.5 alone</span><span style="--c:var(--ours)"><i class="dot"></i>With residual, latest evaluation</span><span style="--c:var(--ours)"><i class="ci"></i>95% interval</span></div>
+<div id="hero"></div>
+</div>
+<p class="note" style="margin-top:12px">Success rate on each task's fixed test scenes, 50 episodes per number. A finished run switches to its final test, 200 episodes each for the residual and pi0.5. Updated <span id="when"></span>.</p>
+</section>
+
+<section class="band">
+<h2>Success passes 90% within 10,000 training steps on all three</h2>
+<p>Each panel is one <code>libero_90</code> task. The line is success over the last 100 training episodes (fewer at the start), which is what PLD reports, so the two lines can be read against each other on the tasks both used. The dots are separate tests on the fixed scenes.</p>
+<div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span><i class="dash"></i>pi0.5 alone</span><span style="--c:var(--pld)"><i></i>PLD on the same task (published)</span></div>
+<div class="grid" id="curves"></div>
+</section>
+
+<section class="band">
+<h2>Published results for reference</h2>
+<p>Our runs next to PLD (NVIDIA) and DSRL (Berkeley), on the same axes. These are not head-to-head results: the starting policies, tasks and extra data all differ, as listed below.</p>
+<div class="grid three" id="papers"></div>
+<div class="panel" style="margin-top:14px"><table class="stack"><thead><tr><th></th><th>Ours</th><th>PLD</th><th>DSRL</th></tr></thead><tbody>
+<tr><th>Starting policy</th><td>pi0.5, not trained on these tasks</td><td>pi0; the paper does not say whether it was trained on these tasks</td><td>pi0, not trained on this task</td></tr>
+<tr><th>What RL learns</th><td>A correction added to each action</td><td>A correction added to each action</td><td>The input noise that steers pi0</td></tr>
+<tr><th>Extra data</th><td>50 human demos per task</td><td>50 successful episodes from its starting policy, per task</td><td>None described</td></tr>
+<tr><th>Tasks</th><td>Chosen from <code>libero_90</code>, mostly where pi0.5 gets 40–80%</td><td>Eight <code>libero_90</code> tasks</td><td><code>libero_90/57</code>. pi0.5 already gets 100% there, so we have no run on it</td></tr>
+<tr><th>Seeds</th><td>1</td><td>3</td><td>3</td></tr>
+<tr><th>Plotted</th><td>Success over the last 100 training episodes</td><td>Success over the last 100 training episodes</td><td>Success rate as published</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:12px">PLD's starting policy looks much stronger than pi0.5 on some of these tasks. Its curves begin at 51–86% on tasks 1, 17, 21 and 34, where pi0.5 got 0 of 20. Curves are read off the figures in the papers' arXiv sources: <a href="https://arxiv.org/abs/2511.00091">PLD, Figure 5</a> and <a href="https://arxiv.org/abs/2506.15799">DSRL, Figure 8</a>. ResiP and V-GPS are the baselines in DSRL's figure. Our steps include the 10,000 warm-up steps collected before training starts.</p>
+</section>
+
+<section class="band">
+<h2>pi0.5 solves some unseen tasks and fails most</h2>
+<p>pi0.5 alone on all 90 <code>libero_90</code> tasks, 20 episodes each. The checkpoint was trained on LIBERO's other four suites, where it averages 92–99%. Here it averages <span id="mean90"></span>. The ten tasks chosen for training are highlighted.</p>
+<div class="panel"><svg id="sweep" height="210" role="img" aria-label="pi0.5 success on each libero_90 task, sorted"></svg></div>
+</section>
+
+<section class="band">
+<h2>Setup</h2>
+<div class="panel"><table class="stack"><thead><tr><th></th><th>Setting</th></tr></thead><tbody>
+<tr><th>Algorithm</th><td>Residual TD3 with a sparse success reward. Half of each batch comes from 50 human demos, half from online episodes</td></tr>
+<tr><th>Residual size</th><td>At most ±0.2 in normalized action units, per step</td></tr>
+<tr><th>Training length</th><td>200,000 steps after 10,000 warm-up steps; 4 updates per step; one environment</td></tr>
+<tr><th>pi0.5</th><td>Predicts from two cameras and runs 5 actions before predicting again, as in openpi's own LIBERO example</td></tr>
+<tr><th>Training scenes</th><td>New random object positions every episode. The 50 fixed test scenes are used only for evaluation</td></tr>
+<tr><th>Cost</th><td>One A40 GPU for about 24 hours per task, including pi0.5 inference</td></tr>
+</tbody></table></div>
+<details><summary>All evaluation numbers</summary><div class="scroll"><table id="nums"><thead><tr><th>Task</th><th>pi0.5 alone</th><th>Evaluations every 10,000 steps, starting at step 0 (successes of 50)</th></tr></thead><tbody></tbody></table></div></details>
+<p class="note">Code and data: <a href="https://github.com/ankile/residual-offpolicy-rl/pull/1">pull request 1</a>. Live curves: <a href="https://wandb.ai/self-improving/libero-pi05-residual-td3">W&amp;B</a>.</p>
+</section>
+<div id="tip" hidden></div>
+
+<script>
+{
+const D=/*DATA*/null,P=D.published,$=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
+const pct=v=>Math.round(v*100)+'%',k=v=>v>=1000?Math.round(v/1000)+'k':v,rate=a=>a[0]/a[1]
+const ci=([s,n])=>{const z=1.96,p=s/n,d=1+z*z/n,c=(p+z*z/2/n)/d,h=z*Math.sqrt(p*(1-p)/n+z*z/4/n/n)/d;return[c-h,c+h]}
+const last=a=>a[a.length-1]
+$('#when').textContent=D.updated
+const status=t=>t.final?'Finished, 200-episode test':t.step?`Step ${k(t.step)} of ${k(D.total)}`:t.warming_up?'Collecting warm-up data':'Not started'
+$('#hero').innerHTML=D.tasks.map(t=>{
+  const b=rate(t.final?t.final.base:t.base),e=t.final?t.final.residual:t.evals.length>1?last(t.evals).slice(1):null
+  let m='',v=`<span>${pct(b)}</span>`
+  if(e){const r=rate(e),c=ci(e);v=`<span>${pct(b)} →</span> ${pct(r)}`
+    m=`<div class="ci" style="left:${c[0]*100}%;width:${(c[1]-c[0])*100}%"></div><div class="move" style="left:${Math.min(b,r)*100}%;width:${Math.abs(r-b)*100}%"></div>`+`<div class="tick" style="left:${b*100}%"></div><div class="dot" style="left:${r*100}%"></div>`
+  }else m=`<div class="tick" style="left:${b*100}%"></div>`
+  return `<div class="row"><div><b>${esc(t.language[0].toUpperCase()+t.language.slice(1))}</b><small>Task ${t.index} · ${status(t)}</small></div><div class="track">${m}</div><div class="val">${v}</div></div>`}).join('')
+  +`<div class="row scale"><div></div><div class="track">${[0,25,50,75,100].map(x=>`<span style="left:${x}%">${x}%</span>`).join('')}</div><div></div></div>`
+
+const tip=$('#tip'),hide=()=>{tip.hidden=true}
+const show=(e,lines)=>{tip.replaceChildren(...lines.map(([v,n])=>{const d=document.createElement('div');if(v){const b=document.createElement('b');b.textContent=v+'  ';d.append(b)}d.append(n);return d}));tip.hidden=false
+  const r=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-r.width-8,e.clientX+14))+'px';tip.style.top=Math.max(8,e.clientY-r.height-12)+'px'}
+const observers=[]
+const at=(pts,x,w)=>{let q=null;for(const p of pts)if(Math.abs(p[0]-x)<=w&&(!q||Math.abs(p[0]-x)<Math.abs(q[0]-x)))q=p;return q}
+// series: {name,color,pts,dots,op,w,label}; one shared scale everywhere: 0-250k steps, 0-100%
+const chart=(svg,series,base,baseName,xmax=250000)=>{
+  const H=190,L=36,R=8,T=8,B=36
+  const draw=()=>{const W=svg.clientWidth;if(!W)return
+    const X=v=>L+(W-L-R)*v/xmax,Y=v=>T+(H-T-B)*(1-v);let s=''
+    for(const v of[0,.5,1])s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v*100}%</text>`
+    for(const v of[0,100000,200000])s+=`<text x="${X(v)}" y="${H-B+18}" text-anchor="${v?'middle':'start'}">${k(v)}</text>`
+    s+=`<text x="${W-R}" y="${H-3}" text-anchor="end">Environment steps</text>`
+    if(base!=null)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(base)}" y2="${Y(base)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/>`
+    for(const q of series){const p=q.pts.filter(a=>a[0]<=xmax)
+      if(q.dots)s+=p.map(a=>`<circle cx="${X(a[0])}" cy="${Y(a[1])}" r="4.5" fill="${q.color}" stroke="var(--panel)" stroke-width="2"/>`).join('')
+      else if(p.length)s+=`<polyline points="${p.map(a=>X(a[0]).toFixed(1)+','+Y(a[1]).toFixed(1)).join(' ')}" fill="none" stroke="${q.color}" stroke-width="${q.w||2}" stroke-opacity="${q.op||1}" stroke-linejoin="round" stroke-linecap="round"/>`
+      if(q.label)s+=`<text x="${X(q.label[0])}" y="${Y(q.label[1])}" style="fill:var(--ink)">${esc(q.name)}</text>`}
+    s+=`<line class="x" y1="${T}" y2="${H-B}" stroke="var(--mute)" visibility="hidden"/>`
+    svg.innerHTML=s
+    svg.onpointermove=e=>{const x=(e.clientX-svg.getBoundingClientRect().left-L)/(W-L-R)*xmax;if(x<0||x>xmax)return hide()
+      const g=Math.round(x/10000)*10000,c=svg.querySelector('.x');c.setAttribute('x1',X(g));c.setAttribute('x2',X(g));c.setAttribute('visibility','visible')
+      const rows=series.map(q=>[q,at(q.pts,g,5000)]).filter(r=>r[1]).map(([q,p])=>[pct(p[1]),q.name])
+      show(e,[['',`${k(g)} steps`],...rows,...(base!=null?[[pct(base),baseName]]:[])])}
+    svg.onpointerleave=()=>{hide();svg.querySelector('.x').setAttribute('visibility','hidden')}
+  }
+  const o=new ResizeObserver(draw);o.observe(svg);observers.push(o)}
+const figure=(host,title,sub,series,base,baseName='pi0.5 alone')=>{const f=document.createElement('div');f.className='panel fig';const h=document.createElement('h3'),n=document.createElement('small'),v=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  h.textContent=title;n.textContent=sub;v.setAttribute('height',190);v.setAttribute('role','img');v.setAttribute('aria-label',title+': success against environment steps');f.append(h,n,v);host.append(f);chart(v,series,base,baseName)}
+
+for(const t of D.tasks){const s=[],pld=P.PLD.curves[t.index]
+  if(pld)s.push({name:'PLD',color:'var(--pld)',pts:pld})
+  if(t.rolling.length)s.push({name:'Ours, training episodes',color:'var(--ours)',pts:t.rolling})
+  if(t.evals.length)s.push({name:'Ours, fixed test scenes',color:'var(--ours)',dots:1,pts:t.evals.map(e=>[e[0],e[1]/e[2]])})
+  figure($('#curves'),`Task ${t.index}`,t.language[0].toUpperCase()+t.language.slice(1)+(t.evals.length?'':t.warming_up?' (warming up)':' (not started)'),s,rate(t.base))}
+
+const run=D.tasks.filter(t=>t.rolling.length)
+figure($('#papers'),`Ours: residual on pi0.5, ${run.length} tasks`,'One line per task',run.map(t=>({name:'Task '+t.index,color:'var(--ours)',op:.75,pts:t.rolling})))
+figure($('#papers'),'PLD: residual on pi0, 8 tasks','One line per task, average of 3 seeds',Object.entries(P.PLD.curves).map(([i,c])=>({name:'Task '+i,color:'var(--pld)',op:.75,pts:c})))
+figure($('#papers'),'DSRL: noise steering on pi0, 1 task','Task 57, average of 3 seeds. Dashed line: pi0 alone',[
+  {name:'V-GPS',color:'var(--other)',w:1.25,pts:P.DSRL.curves['V-GPS']},{name:'ResiP',color:'var(--other)',w:1.25,pts:P.DSRL.curves.ResiP},{name:'DSRL',color:'var(--dsrl)',w:2.5,pts:P.DSRL.curves.DSRL,label:[95000,.68]}],P.DSRL.base,'pi0 alone')
+
+const sw=D.sweep.filter(d=>d.task.startsWith('libero_90/')).sort((a,b)=>b.success_rate-a.success_rate),chosen=new Set(D.tasks.map(t=>'libero_90/'+t.index))
+$('#mean90').textContent=pct(sw.reduce((a,d)=>a+d.success_rate,0)/sw.length)
+{const g=$('#sweep'),H=210,L=36,T=8,B=26
+ const draw=()=>{const W=g.clientWidth;if(!W)return;const w=(W-L)/sw.length,Y=v=>T+(H-T-B)*(1-v);let s=''
+  for(const v of[0,.5,1])s+=`<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v*100}%</text>`
+  sw.forEach((d,i)=>{const h=Math.max(2,(H-T-B)*d.success_rate);s+=`<rect x="${L+i*w+Math.min(1,w*.12)}" y="${Y(0)-h}" width="${w-Math.min(2,w*.24)}" height="${h}" rx="${Math.min(2,w/4)}" fill="${chosen.has(d.task)?'var(--ours)':'var(--other)'}"/><rect data-i="${i}" x="${L+i*w}" y="0" width="${w}" height="${H-B}" fill="transparent"/>`})
+  s+=`<text x="${W}" y="${H-4}" text-anchor="end">90 tasks, best to worst</text>`;g.innerHTML=s}
+ g.onpointermove=e=>{const d=sw[e.target.dataset.i];d?show(e,[[pct(d.success_rate),`Task ${d.task.split('/')[1]}${chosen.has(d.task)?', chosen':''}`],['',d.language]]):hide()};g.onpointerleave=hide
+ const ro=new ResizeObserver(draw);ro.observe(g)}
+$('#nums tbody').innerHTML=D.tasks.map(t=>`<tr><td>${t.index}</td><td class="n">${t.base[0]} of ${t.base[1]}</td><td class="n">${t.evals.map(e=>e[1]).join(', ')||'–'}${t.final?`. Final test: residual ${t.final.residual.join(' of ')}, pi0.5 ${t.final.base.join(' of ')}`:''}</td></tr>`).join('')
+}
+</script>
+<script>for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i++;c.dataset.l=c.closest('table').rows[0].cells[i].textContent}</script>

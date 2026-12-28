@@ -1,0 +1,1171 @@
+{
+ "updated": "28 December 2026, 13:57",
+ "warmup": 10000,
+ "total": 200000,
+ "tasks": [
+  {
+   "index": 2,
+   "language": "put the black bowl in the top drawer of the cabinet",
+   "evals": [
+    [
+     10000,
+     35,
+     50
+    ],
+    [
+     20000,
+     46,
+     50
+    ],
+    [
+     30000,
+     50,
+     50
+    ],
+    [
+     40000,
+     46,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     15918,
+     0.806
+    ],
+    [
+     17993,
+     0.86
+    ],
+    [
+     19951,
+     0.883
+    ],
+    [
+     21973,
+     0.897
+    ],
+    [
+     23938,
+     0.91
+    ],
+    [
+     25935,
+     0.95
+    ],
+    [
+     27972,
+     0.97
+    ],
+    [
+     29969,
+     0.98
+    ],
+    [
+     31911,
+     0.99
+    ],
+    [
+     33926,
+     0.97
+    ],
+    [
+     35982,
+     0.97
+    ],
+    [
+     37957,
+     0.96
+    ],
+    [
+     39991,
+     0.95
+    ],
+    [
+     41957,
+     0.97
+    ],
+    [
+     43966,
+     0.97
+    ],
+    [
+     45937,
+     0.97
+    ],
+    [
+     47985,
+     0.98
+    ],
+    [
+     48647,
+     0.98
+    ]
+   ],
+   "step": 39000,
+   "final": null,
+   "base": [
+    38,
+    50
+   ],
+   "warming_up": false,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/8tcl5yd8"
+  },
+  {
+   "index": 29,
+   "language": "put the black bowl in the top drawer of the cabinet",
+   "evals": [
+    [
+     10000,
+     32,
+     50
+    ],
+    [
+     20000,
+     48,
+     50
+    ],
+    [
+     30000,
+     45,
+     50
+    ],
+    [
+     40000,
+     50,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     15993,
+     0.593
+    ],
+    [
+     17927,
+     0.675
+    ],
+    [
+     19669,
+     0.783
+    ],
+    [
+     21990,
+     0.812
+    ],
+    [
+     23938,
+     0.88
+    ],
+    [
+     25921,
+     0.96
+    ],
+    [
+     27921,
+     0.97
+    ],
+    [
+     29954,
+     0.98
+    ],
+    [
+     31962,
+     0.97
+    ],
+    [
+     33938,
+     0.96
+    ],
+    [
+     35932,
+     0.94
+    ],
+    [
+     37944,
+     0.94
+    ],
+    [
+     39959,
+     0.93
+    ],
+    [
+     41983,
+     0.94
+    ],
+    [
+     43986,
+     0.96
+    ],
+    [
+     45985,
+     0.97
+    ],
+    [
+     47748,
+     0.96
+    ]
+   ],
+   "step": 38000,
+   "final": null,
+   "base": [
+    32,
+    50
+   ],
+   "warming_up": false,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/tfupi5dx"
+  },
+  {
+   "index": 70,
+   "language": "put the chocolate pudding to the right of the plate",
+   "evals": [
+    [
+     10000,
+     42,
+     50
+    ],
+    [
+     20000,
+     46,
+     50
+    ],
+    [
+     30000,
+     49,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     15980,
+     0.667
+    ],
+    [
+     17993,
+     0.707
+    ],
+    [
+     19999,
+     0.754
+    ],
+    [
+     21970,
+     0.825
+    ],
+    [
+     23947,
+     0.92
+    ],
+    [
+     25984,
+     0.98
+    ],
+    [
+     27951,
+     1.0
+    ],
+    [
+     29989,
+     1.0
+    ],
+    [
+     31982,
+     1.0
+    ],
+    [
+     33989,
+     1.0
+    ],
+    [
+     35967,
+     1.0
+    ],
+    [
+     37983,
+     1.0
+    ],
+    [
+     38274,
+     1.0
+    ]
+   ],
+   "step": 28600,
+   "final": null,
+   "base": [
+    35,
+    50
+   ],
+   "warming_up": false,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/kjtyeuq3"
+  },
+  {
+   "index": 60,
+   "language": "pick up the black bowl on the left and put it in the tray",
+   "evals": [],
+   "rolling": [],
+   "step": null,
+   "final": null,
+   "base": [
+    29,
+    50
+   ],
+   "warming_up": false
+  },
+  {
+   "index": 64,
+   "language": "stack the right bowl on the left bowl and place them in the tray",
+   "evals": [],
+   "rolling": [],
+   "step": null,
+   "final": null,
+   "base": [
+    22,
+    50
+   ],
+   "warming_up": false
+  },
+  {
+   "index": 38,
+   "language": "put the right moka pot on the stove",
+   "evals": [],
+   "rolling": [],
+   "step": null,
+   "final": null,
+   "base": [
+    19,
+    50
+   ],
+   "warming_up": true
+  },
+  {
+   "index": 33,
+   "language": "close the microwave",
+   "evals": [],
+   "rolling": [],
+   "step": null,
+   "final": null,
+   "base": [
+    16,
+    20
+   ]
+  },
+  {
+   "index": 54,
+   "language": "pick up the tomato sauce and put it in the basket",
+   "evals": [],
+   "rolling": [],
+   "step": null,
+   "final": null,
+   "base": [
+    16,
+    20
+   ]
+  },
+  {
+   "index": 56,
+   "language": "pick up the butter and put it in the tray",
+   "evals": [],
+   "rolling": [],
+   "step": null,
+   "final": null,
+   "base": [
+    16,
+    20
+   ]
+  },
+  {
+   "index": 17,
+   "language": "stack the middle black bowl on the back black bowl",
+   "evals": [],
+   "rolling": [],
+   "step": null,
+   "final": null,
+   "base": [
+    0,
+    20
+   ]
+  }
+ ],
+ "sweep": [
+  {
+   "task": "libero_10/0",
+   "language": "put both the alphabet soup and the tomato sauce in the basket",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_10/1",
+   "language": "put both the cream cheese box and the butter in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_10/2",
+   "language": "turn on the stove and put the moka pot on it",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_10/3",
+   "language": "put the black bowl in the bottom drawer of the cabinet and close it",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_10/4",
+   "language": "put the white mug on the left plate and put the yellow and white mug on the right plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_10/5",
+   "language": "pick up the book and place it in the back compartment of the caddy",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_10/6",
+   "language": "put the white mug on the plate and put the chocolate pudding to the right of the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_10/7",
+   "language": "put both the alphabet soup and the cream cheese box in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_10/8",
+   "language": "put both moka pots on the stove",
+   "success_rate": 0.45,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_10/9",
+   "language": "put the yellow and white mug in the microwave and close it",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/0",
+   "language": "close the top drawer of the cabinet",
+   "success_rate": 0.05,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/1",
+   "language": "close the top drawer of the cabinet and put the black bowl on top of it",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/10",
+   "language": "put the black bowl on top of the cabinet",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/11",
+   "language": "open the top drawer of the cabinet",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/12",
+   "language": "put the black bowl at the back on the plate",
+   "success_rate": 0.5,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/13",
+   "language": "put the black bowl at the front on the plate",
+   "success_rate": 0.05,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/14",
+   "language": "put the middle black bowl on the plate",
+   "success_rate": 0.3,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/15",
+   "language": "put the middle black bowl on top of the cabinet",
+   "success_rate": 0.1,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/16",
+   "language": "stack the black bowl at the front on the black bowl in the middle",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/17",
+   "language": "stack the middle black bowl on the back black bowl",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/18",
+   "language": "put the frying pan on the stove",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/19",
+   "language": "put the moka pot on the stove",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/2",
+   "language": "put the black bowl in the top drawer of the cabinet",
+   "success_rate": 0.8,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/20",
+   "language": "turn on the stove",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/21",
+   "language": "turn on the stove and put the frying pan on it",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/22",
+   "language": "close the bottom drawer of the cabinet",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/23",
+   "language": "close the bottom drawer of the cabinet and open the top drawer",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/24",
+   "language": "put the black bowl in the bottom drawer of the cabinet",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/25",
+   "language": "put the black bowl on top of the cabinet",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/26",
+   "language": "put the wine bottle in the bottom drawer of the cabinet",
+   "success_rate": 0.05,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/27",
+   "language": "put the wine bottle on the wine rack",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/28",
+   "language": "close the top drawer of the cabinet",
+   "success_rate": 0.5,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/29",
+   "language": "put the black bowl in the top drawer of the cabinet",
+   "success_rate": 0.7,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/3",
+   "language": "put the butter at the back in the top drawer of the cabinet and close it",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/30",
+   "language": "put the black bowl on the plate",
+   "success_rate": 0.85,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/31",
+   "language": "put the black bowl on top of the cabinet",
+   "success_rate": 0.15,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/32",
+   "language": "put the ketchup in the top drawer of the cabinet",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/33",
+   "language": "close the microwave",
+   "success_rate": 0.8,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/34",
+   "language": "put the yellow and white mug to the front of the white mug",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/35",
+   "language": "open the microwave",
+   "success_rate": 0.15,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/36",
+   "language": "put the white bowl on the plate",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/37",
+   "language": "put the white bowl to the right of the plate",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/38",
+   "language": "put the right moka pot on the stove",
+   "success_rate": 0.55,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/39",
+   "language": "turn off the stove",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/4",
+   "language": "put the butter at the front in the top drawer of the cabinet and close it",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/40",
+   "language": "put the frying pan on the cabinet shelf",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/41",
+   "language": "put the frying pan on top of the cabinet",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/42",
+   "language": "put the frying pan under the cabinet shelf",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/43",
+   "language": "put the white bowl on top of the cabinet",
+   "success_rate": 0.05,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/44",
+   "language": "turn on the stove",
+   "success_rate": 0.05,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/45",
+   "language": "turn on the stove and put the frying pan on it",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/46",
+   "language": "pick up the alphabet soup and put it in the basket",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/47",
+   "language": "pick up the cream cheese box and put it in the basket",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/48",
+   "language": "pick up the ketchup and put it in the basket",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/49",
+   "language": "pick up the tomato sauce and put it in the basket",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/5",
+   "language": "put the chocolate pudding in the top drawer of the cabinet and close it",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/50",
+   "language": "pick up the alphabet soup and put it in the basket",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/51",
+   "language": "pick up the butter and put it in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/52",
+   "language": "pick up the milk and put it in the basket",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/53",
+   "language": "pick up the orange juice and put it in the basket",
+   "success_rate": 0.1,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/54",
+   "language": "pick up the tomato sauce and put it in the basket",
+   "success_rate": 0.8,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/55",
+   "language": "pick up the alphabet soup and put it in the tray",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/56",
+   "language": "pick up the butter and put it in the tray",
+   "success_rate": 0.8,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/57",
+   "language": "pick up the cream cheese and put it in the tray",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/58",
+   "language": "pick up the ketchup and put it in the tray",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/59",
+   "language": "pick up the tomato sauce and put it in the tray",
+   "success_rate": 0.15,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/6",
+   "language": "open the bottom drawer of the cabinet",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/60",
+   "language": "pick up the black bowl on the left and put it in the tray",
+   "success_rate": 0.45,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/61",
+   "language": "pick up the chocolate pudding and put it in the tray",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/62",
+   "language": "pick up the salad dressing and put it in the tray",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/63",
+   "language": "stack the left bowl on the right bowl and place them in the tray",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/64",
+   "language": "stack the right bowl on the left bowl and place them in the tray",
+   "success_rate": 0.55,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/65",
+   "language": "put the red mug on the left plate",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/66",
+   "language": "put the red mug on the right plate",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/67",
+   "language": "put the white mug on the left plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/68",
+   "language": "put the yellow and white mug on the right plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/69",
+   "language": "put the chocolate pudding to the left of the plate",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/7",
+   "language": "open the top drawer of the cabinet",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/70",
+   "language": "put the chocolate pudding to the right of the plate",
+   "success_rate": 0.65,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/71",
+   "language": "put the red mug on the plate",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/72",
+   "language": "put the white mug on the plate",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/73",
+   "language": "pick up the book and place it in the front compartment of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/74",
+   "language": "pick up the book and place it in the left compartment of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/75",
+   "language": "pick up the book and place it in the right compartment of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/76",
+   "language": "pick up the yellow and white mug and place it to the right of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/77",
+   "language": "pick up the book and place it in the back compartment of the caddy",
+   "success_rate": 0.4,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/78",
+   "language": "pick up the book and place it in the front compartment of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/79",
+   "language": "pick up the book and place it in the left compartment of the caddy",
+   "success_rate": 0.25,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/8",
+   "language": "open the top drawer of the cabinet and put the bowl in it",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/80",
+   "language": "pick up the book and place it in the right compartment of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/81",
+   "language": "pick up the book and place it in the front compartment of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/82",
+   "language": "pick up the book and place it in the left compartment of the caddy",
+   "success_rate": 0.4,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/83",
+   "language": "pick up the book and place it in the right compartment of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/84",
+   "language": "pick up the red mug and place it to the right of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/85",
+   "language": "pick up the white mug and place it to the right of the caddy",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/86",
+   "language": "pick up the book in the middle and place it on the cabinet shelf",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/87",
+   "language": "pick up the book on the left and place it on top of the shelf",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/88",
+   "language": "pick up the book on the right and place it on the cabinet shelf",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/89",
+   "language": "pick up the book on the right and place it under the cabinet shelf",
+   "success_rate": 0.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_90/9",
+   "language": "put the black bowl on the plate",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/0",
+   "language": "open the middle drawer of the cabinet",
+   "success_rate": 0.9,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/1",
+   "language": "put the bowl on the stove",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/2",
+   "language": "put the wine bottle on top of the cabinet",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/3",
+   "language": "open the top drawer and put the bowl inside",
+   "success_rate": 0.9,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/4",
+   "language": "put the bowl on top of the cabinet",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/5",
+   "language": "push the plate to the front of the stove",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/6",
+   "language": "put the cream cheese in the bowl",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/7",
+   "language": "turn on the stove",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/8",
+   "language": "put the bowl on the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_goal/9",
+   "language": "put the wine bottle on the rack",
+   "success_rate": 0.9,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/0",
+   "language": "pick up the alphabet soup and place it in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/1",
+   "language": "pick up the cream cheese and place it in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/2",
+   "language": "pick up the salad dressing and place it in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/3",
+   "language": "pick up the bbq sauce and place it in the basket",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/4",
+   "language": "pick up the ketchup and place it in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/5",
+   "language": "pick up the tomato sauce and place it in the basket",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/6",
+   "language": "pick up the butter and place it in the basket",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/7",
+   "language": "pick up the milk and place it in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/8",
+   "language": "pick up the chocolate pudding and place it in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_object/9",
+   "language": "pick up the orange juice and place it in the basket",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/0",
+   "language": "pick up the black bowl between the plate and the ramekin and place it on the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/1",
+   "language": "pick up the black bowl next to the ramekin and place it on the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/2",
+   "language": "pick up the black bowl from table center and place it on the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/3",
+   "language": "pick up the black bowl on the cookie box and place it on the plate",
+   "success_rate": 0.95,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/4",
+   "language": "pick up the black bowl in the top drawer of the wooden cabinet and place it on the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/5",
+   "language": "pick up the black bowl on the ramekin and place it on the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/6",
+   "language": "pick up the black bowl next to the cookie box and place it on the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/7",
+   "language": "pick up the black bowl on the stove and place it on the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/8",
+   "language": "pick up the black bowl next to the plate and place it on the plate",
+   "success_rate": 1.0,
+   "num_episodes": 20
+  },
+  {
+   "task": "libero_spatial/9",
+   "language": "pick up the black bowl on the wooden cabinet and place it on the plate",
+   "success_rate": 0.9,
+   "num_episodes": 20
+  }
+ ]
+}
