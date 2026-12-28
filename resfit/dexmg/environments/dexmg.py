@@ -20,6 +20,8 @@ import torch  # noqa: E402
 from robosuite import load_composite_controller_config, macros  # noqa: E402
 from robosuite.environments.manipulation.manipulation_env import ManipulationEnv  # noqa: E402
 
+from resfit.rl_finetuning.wrappers.vec_env import VectorizedEnvWrapper, make_vector_env, visible_gpu_ids  # noqa: E402
+
 macros.IMAGE_CONVENTION = "opencv"
 
 
@@ -559,68 +561,6 @@ def make_dexmimicgen_env(
     return _make
 
 
-class VectorizedEnvWrapper:
-    """Simple wrapper around gymnasium vectorized environments to add rendering capability."""
-
-    def __init__(
-        self, vec_env: gym.vector.SyncVectorEnv | gym.vector.AsyncVectorEnv, video_key: str, device: str = "cpu"
-    ):
-        self.vec_env = vec_env
-        self.video_key = video_key
-        self._last_obs = None
-        self.device = device
-
-    def reset(self, **kwargs):
-        obs, info = self.vec_env.reset(**kwargs)
-        self._last_obs = obs
-        obs = self._convert_obs_to_torch(obs, self.device)
-        return obs, info
-
-    def step(self, actions):
-        obs, rewards, terminated, truncated, info = self.vec_env.step(actions)
-        self._last_obs = obs
-
-        # Convert to torch tensors
-        obs = self._convert_obs_to_torch(obs, self.device)
-        rewards = torch.tensor(rewards, device=self.device, dtype=torch.float32)
-        terminated = torch.tensor(terminated, device=self.device, dtype=torch.bool)
-        truncated = torch.tensor(truncated, device=self.device, dtype=torch.bool)
-
-        return obs, rewards, terminated, truncated, info
-
-    def render(self) -> np.ndarray:
-        """Return RGB frames from all environments (num_envs, H, W, 3, uint8) for video recording."""
-        frames: np.ndarray | None = self.vec_env.render()
-        if frames is None:
-            raise RuntimeError("No frames returned from vectorized environment")
-        return frames
-
-    @property
-    def fps(self):
-        return self.vec_env.metadata["render_fps"]
-
-    def close(self):
-        return self.vec_env.close()
-
-    def __getattr__(self, name):
-        """Delegate unknown attributes to the underlying vectorized environment."""
-        return getattr(self.vec_env, name)
-
-    def _convert_obs_to_torch(self, obs, device):
-        """Convert numpy observations from vectorized env to PyTorch tensors for policy."""
-        if isinstance(obs, dict):
-            torch_obs = {}
-            for key, value in obs.items():
-                if isinstance(value, np.ndarray):
-                    torch_obs[key] = torch.from_numpy(value).to(device)
-                else:
-                    torch_obs[key] = value
-            return torch_obs
-        if isinstance(obs, np.ndarray):
-            return torch.from_numpy(obs).to(device)
-        return obs
-
-
 def create_vectorized_env(
     env_name: str,
     num_envs: int,
@@ -635,16 +575,7 @@ def create_vectorized_env(
     # Create list of environment factory functions
     env_fns = []
 
-    # Get CUDA_VISIBLE_DEVICES as a list of device ordinals (as seen by torch)
-    cuda_visible_devices = os.environ.get("CUDA_VISIBLE_DEVICES", None)
-
-    if cuda_visible_devices is not None:
-        # This is a comma-separated list of device ordinals as seen by the system
-        visible_device_ids = [int(x) for x in cuda_visible_devices.split(",") if x.strip() != ""]
-    else:
-        # If not set, assume all devices from 0 to torch.cuda.device_count()-1 are visible
-        visible_device_ids = list(range(torch.cuda.device_count()))
-
+    visible_device_ids = visible_gpu_ids()
     num_visible_gpus = len(visible_device_ids) if visible_device_ids else 1
 
     for env_id in range(num_envs):
@@ -654,23 +585,7 @@ def create_vectorized_env(
             render_gpu_device_id = visible_device_ids[0] if visible_device_ids else 0
         env_fns.append(make_dexmimicgen_env(env_name, camera_size, render_size, render_gpu_device_id, env_id))
 
-    if debug:
-        # Use synchronous vectorized environment for debugging
-        logger.debug("Debug mode: using gymnasium.vector.SyncVectorEnv")
-        vec_env = gym.vector.SyncVectorEnv(
-            env_fns,
-            autoreset_mode=gym.vector.AutoresetMode.SAME_STEP,
-        )
-    else:
-        # Use asynchronous vectorized environment for performance
-        logger.debug("Production mode: using gymnasium.vector.AsyncVectorEnv")
-        vec_env = gym.vector.AsyncVectorEnv(
-            env_fns,
-            shared_memory=True,  # Avoid shared memory issues with complex observations
-            copy=True,  # Ensure observations are properly copied
-            context="spawn",  # Use spawn for CUDA compatibility
-            autoreset_mode=gym.vector.AutoresetMode.SAME_STEP,
-        )
+    vec_env = make_vector_env(env_fns, debug=debug)
 
     # Propagate the desired video camera to all sub-environments
     # Each worker exposes `set_wrapper_attr(name, value)` which we call here

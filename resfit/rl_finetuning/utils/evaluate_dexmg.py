@@ -13,7 +13,7 @@ import torch
 from PIL import Image, ImageDraw
 
 import wandb
-from resfit.dexmg.environments.dexmg import VectorizedEnvWrapper
+from resfit.rl_finetuning.wrappers.vec_env import VectorizedEnvWrapper
 from resfit.rl_finetuning.off_policy.rl.q_agent import QAgent
 
 
@@ -162,7 +162,10 @@ def run_dexmg_evaluation(
     all_frames: list[np.ndarray] | None = [] if save_video else None
 
     done_episodes = 0
-    obs, _ = env.reset()
+    # Every environment contributes a fixed number of episodes. Counting the first `num_episodes` to finish instead
+    # would favor short episodes, i.e. successes.
+    episodes_left = [len(range(i, num_episodes, num_envs)) for i in range(num_envs)]
+    obs, _ = env.reset(options={"restart_init_states": True})
 
     # Initialize progress display with dots
     progress_dots = ["."] * num_episodes
@@ -197,12 +200,15 @@ def run_dexmg_evaluation(
         if save_video and frame_buffer is not None:
             frame = env.render()
             for env_idx in range(num_envs):
-                frame_buffer[env_idx].append(frame[env_idx])
+                if episodes_left[env_idx] > 0:
+                    frame_buffer[env_idx].append(frame[env_idx])
 
         # --------------------------------------------------------------
         # 3. Per-environment bookkeeping -------------------------------
         # --------------------------------------------------------------
         for env_idx in range(num_envs):
+            if episodes_left[env_idx] == 0:
+                continue
             ep_rewards[env_idx].append(reward[env_idx].item())
             ep_q_preds[env_idx].append(q_pred[env_idx].item())
 
@@ -252,9 +258,7 @@ def run_dexmg_evaluation(
                 ep_q_preds[env_idx].clear()
 
                 done_episodes += 1
-
-                if done_episodes == num_episodes:
-                    break
+                episodes_left[env_idx] -= 1
 
         # Prepare for next loop ----------------------------------------
         obs = next_obs

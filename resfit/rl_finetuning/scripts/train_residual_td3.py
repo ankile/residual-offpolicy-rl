@@ -41,13 +41,10 @@ from torchrl.data import LazyTensorStorage, ReplayBuffer, TensorDictPrioritizedR
 from tqdm import tqdm
 
 import wandb
-from resfit.dexmg.environments.dexmg import create_vectorized_env
-from resfit.lerobot.policies.act.configuration_act import ACTConfig
-from resfit.lerobot.policies.act.modeling_act import ACTPolicy
-from resfit.lerobot.utils.load_policy import load_policy, resolve_policy_path
 from resfit.rl_finetuning.config.residual_td3 import ResidualTD3DexmgConfig
 from resfit.rl_finetuning.off_policy.common_utils import utils
 from resfit.rl_finetuning.off_policy.rl.q_agent import QAgent
+from resfit.rl_finetuning.utils.checkpoint import save_checkpoint
 from resfit.rl_finetuning.utils.dtype import to_uint8
 from resfit.rl_finetuning.utils.evaluate_dexmg import run_dexmg_evaluation
 from resfit.rl_finetuning.utils.hugging_face import (
@@ -56,9 +53,8 @@ from resfit.rl_finetuning.utils.hugging_face import (
     optimized_replay_buffer_dumps,
     optimized_replay_buffer_loads,
 )
-from resfit.rl_finetuning.utils.normalization import ActionScaler, StateStandardizer
 from resfit.rl_finetuning.utils.rb_transforms import MultiStepTransform
-from resfit.rl_finetuning.wrappers.residual_env_wrapper import BasePolicyVecEnvWrapper
+from resfit.rl_finetuning.utils.setup import load_base_policy, make_env, make_normalizers
 
 
 # -----------------------------------------------------------------------------
@@ -216,76 +212,14 @@ def main(cfg: ResidualTD3DexmgConfig):
     # Load the behaviour-cloning policy that will serve as the "base" policy
     # for residual learning.
     # ---------------------------------------------------------------------
-    assert "base_policy" in cfg, "Base policy configuration is required"
-    policy_dir = resolve_policy_path(
-        cfg.base_policy.pretrained_path,
-        wt_type=cfg.base_policy.wt_type,
-        wt_version=cfg.base_policy.wt_version,
-    )
-
-    base_policy: ACTPolicy = load_policy(policy_dir)
-    base_policy.to(device)
-    base_policy.eval()
-    eval_base_policy: ACTPolicy = load_policy(policy_dir)
-    eval_base_policy.to(device)
-    eval_base_policy.eval()
-
-    # Extract the configuration from base policy
-    base_cfg = base_policy.config
-
-    if isinstance(base_cfg, ACTConfig):
-        cfg.actor_name = "residual_act"
-    else:
-        raise ValueError(f"Unknown base policy type: {type(base_cfg)}")
+    base_policy = load_base_policy(cfg, device)
+    eval_base_policy = load_base_policy(cfg, device)
+    cfg.actor_name = f"residual_{cfg.base_policy.type}"
 
     # Load dataset and get normalization functions early
     print("Loading dataset and setting up normalization...")
     dataset = LeRobotDataset(cfg.offline_data.name)
-
-    # Create action scaler from dataset statistics
-    action_scaler = ActionScaler.from_dataset_stats(
-        action_stats=dataset.meta.stats["action"],
-        action_scale=cfg.agent.actor.action_scale,
-        min_range_per_dim=cfg.offline_data.min_action_range,
-        device=device,
-    )
-
-    # Create state standardizer from dataset statistics
-    state_standardizer = StateStandardizer.from_dataset_stats(
-        state_stats=dataset.meta.stats["observation.state"],
-        min_std=cfg.offline_data.min_state_std,
-        device=device,
-    )
-
-    def get_envs(
-        env_name: str,
-        num_envs: int,
-        base_policy: ACTPolicy,
-        device: str,
-        video_key: str,
-        debug: bool,
-        action_scaler: ActionScaler,
-        state_standardizer: StateStandardizer,
-    ):
-        assert action_scaler is not None, "action_scaler must be provided for consistent normalization"
-        assert state_standardizer is not None, "state_standardizer must be provided for consistent normalization"
-
-        # Create the vectorized environment
-        vec_env = create_vectorized_env(
-            env_name=env_name,
-            num_envs=num_envs,
-            device=device,
-            video_key=video_key,
-            debug=debug,
-        )
-
-        # Wrap it with the base policy wrapper
-        return BasePolicyVecEnvWrapper(
-            vec_env=vec_env,
-            base_policy=base_policy,
-            action_scaler=action_scaler,
-            state_standardizer=state_standardizer,
-        )
+    action_scaler, state_standardizer = make_normalizers(cfg, dataset.meta.stats, device)
 
     # ---------------------------------------------------------------------
     # Seeding (must be done before environment creation) ------------------
@@ -311,29 +245,27 @@ def main(cfg: ResidualTD3DexmgConfig):
     # Environment setup ----------------------------------------------------
     # ---------------------------------------------------------------------
     assert cfg.num_envs == 1, "Only support 1 environment for now because of how n_step is implemented"
-    env = get_envs(
-        env_name=cfg.task,
+    env = make_env(
+        cfg,
         num_envs=cfg.num_envs,
+        evaluation=False,
         base_policy=base_policy,
-        device=device_str,
-        video_key=cfg.video_key,
-        debug=cfg.debug,
         action_scaler=action_scaler,
         state_standardizer=state_standardizer,
+        device=device_str,
     )
     cfg.eval_num_envs = min(cfg.eval_num_envs, cfg.eval_num_episodes)
     num_cpus_available = os.cpu_count() - 1 if os.cpu_count() is not None else 1
     cfg.eval_num_envs = min(num_cpus_available, cfg.eval_num_envs)
 
-    eval_env = get_envs(
-        env_name=cfg.task,
+    eval_env = make_env(
+        cfg,
         num_envs=cfg.eval_num_envs,
+        evaluation=True,
         base_policy=eval_base_policy,
-        device=device_str,
-        video_key=cfg.video_key,
-        debug=cfg.debug,
         action_scaler=action_scaler,
         state_standardizer=state_standardizer,
+        device=device_str,
     )
 
     # Seed environments explicitly for reproducibility
@@ -432,6 +364,16 @@ def main(cfg: ResidualTD3DexmgConfig):
         "torchrl_version": torchrl.__version__,
         "tensordict_version": tensordict.__version__,
     }
+    # What else the cached data depends on for an openpi base policy (added separately, to keep existing hashes valid)
+    openpi_cache_meta = {}
+    if cfg.base_policy.type == "openpi":
+        openpi_cache_meta = {
+            "base_policy": OmegaConf.to_container(cfg.base_policy),
+            "action_limits": [x.tolist() for x in action_scaler.limits],
+        }
+        for key in ("host", "port"):
+            openpi_cache_meta["base_policy"].pop(key)
+        online_cache_meta |= openpi_cache_meta
     if cfg.algo.sampling_strategy == "prioritized_replay":
         online_cache_meta["priority_alpha"] = cfg.algo.priority_alpha
         online_cache_meta["priority_beta"] = cfg.algo.priority_beta
@@ -516,7 +458,7 @@ def main(cfg: ResidualTD3DexmgConfig):
         image_keys: list[str],
         num_episodes: int | None = None,
         use_base_policy_for_base_actions: bool = False,
-        base_policy: ACTPolicy | None = None,
+        base_policy=None,
     ) -> int:
         """
         Iterates through *dataset* sequentially, converts consecutive frames
@@ -558,6 +500,8 @@ def main(cfg: ResidualTD3DexmgConfig):
             done_flag = bool(sample["next.done"].item())
 
             # Generate base action based on the selected mode
+            if use_base_policy_for_base_actions and ep_idx not in episode_cache:
+                base_policy.reset()  # don't carry an action chunk over from the previous episode
             if use_base_policy_for_base_actions:
                 # Use base policy to generate base action from current observation
                 # Build raw observation first for base policy inference
@@ -652,6 +596,7 @@ def main(cfg: ResidualTD3DexmgConfig):
         "torchrl_version": torchrl.__version__,
         "tensordict_version": tensordict.__version__,
     }
+    offline_cache_meta |= openpi_cache_meta
     if cfg.algo.sampling_strategy == "prioritized_replay":
         offline_cache_meta["priority_alpha"] = cfg.algo.priority_alpha
         offline_cache_meta["priority_beta"] = cfg.algo.priority_beta
@@ -792,7 +737,7 @@ def main(cfg: ResidualTD3DexmgConfig):
         loaded_online_from_cache = True  # treat as cached going forward
 
     _hp_parts: list[str] = [
-        cfg.task,  # e.g. "TwoArmBoxCleanup"
+        cfg.task.replace("/", "-"),  # e.g. "TwoArmBoxCleanup"; becomes part of file names
         f"n{cfg.algo.n_step}",  # n-step horizon
         f"utd{cfg.algo.num_updates_per_iteration}",  # updates-to-data ratio
         f"buf{cfg.algo.buffer_size}",  # replay buffer size
@@ -1014,6 +959,10 @@ def main(cfg: ResidualTD3DexmgConfig):
                 if current_success_rate > best_eval_success_rate:
                     print(f"🎉 New best success rate: {current_success_rate:.4f} (prev: {best_eval_success_rate:.4f})")
                     best_eval_success_rate = current_success_rate
+                    if cfg.save_checkpoints:
+                        save_checkpoint(agent, model_save_dir / "best.pt", global_step, cfg, current_success_rate)
+                if cfg.save_checkpoints:
+                    save_checkpoint(agent, model_save_dir / "latest.pt", global_step, cfg, current_success_rate)
 
         global_step += cfg.num_envs
 
@@ -1179,10 +1128,11 @@ def main(cfg: ResidualTD3DexmgConfig):
 
     print(f"Training finished in {time.time() - train_start_time:.2f} seconds.")
 
-    # Clean up entire run directory after successful completion (videos/logs are saved to wandb)
-    if run_cache_dir.exists():
-        print(f"Cleaning up run directory: {run_cache_dir}")
-        shutil.rmtree(run_cache_dir)
+    # Clean up the run directory after successful completion (videos/logs are saved to wandb), except checkpoints
+    cleanup_dir = outputs_dir if cfg.save_checkpoints else run_cache_dir
+    if cleanup_dir.exists():
+        print(f"Cleaning up run directory: {cleanup_dir}")
+        shutil.rmtree(cleanup_dir)
         print("Run directory cleaned up successfully.")
 
 

@@ -12,10 +12,8 @@ dependencies = [
     "torchrl>=0.11",
     "tensordict",
 
-    # Simulation
-    "mujoco>=3.6",
+    # Simulation (the simulators themselves are in the dexmg / libero groups below)
     "gymnasium>=1.1.1,<2",
-    "mink>=1.0",
 
     # ML / diffusion
     "diffusers>=0.33",
@@ -62,9 +60,23 @@ dependencies = [
 
     # Git-sourced dependencies
     "lerobot>=0.5",
+]
+
+# DexMimicGen needs robosuite 1.5 and LIBERO needs robosuite 1.4, so they cannot share an environment.
+# `uv sync` installs dexmg; `uv sync --no-default-groups --group libero` installs LIBERO instead.
+[dependency-groups]
+dexmg = [
+    "mujoco>=3.6",
+    "mink>=1.0",
     "robosuite",
     "dexmimicgen",
     "mimicgen",
+]
+libero = [
+    "hf-libero==0.1.6",
+    "mujoco==3.2.3",  # version openpi evaluates LIBERO with
+    "h5py",
+    "openpi-client",
 ]
 
 [build-system]
@@ -78,7 +90,8 @@ packages = ["resfit"]
 torch = { index = "pytorch-cu128" }
 torchvision = { index = "pytorch-cu128" }
 torchcodec = { index = "pytorch-cu128" }
-robosuite = { git = "https://github.com/ARISE-Initiative/robosuite", rev = "77a4751233c29456a5381209e30dd0dbf39a6557" }
+robosuite = { git = "https://github.com/ARISE-Initiative/robosuite", rev = "77a4751233c29456a5381209e30dd0dbf39a6557", group = "dexmg" }
+openpi-client = { path = "third_party/openpi/packages/openpi-client" }
 dexmimicgen = { git = "https://github.com/NVlabs/dexmimicgen.git", rev = "e606f36a38b1d4ba8f56d06d6c0cd059b20ebbaf" }
 mimicgen = { git = "https://github.com/NVlabs/mimicgen.git", branch = "main" }
 
@@ -88,6 +101,8 @@ url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
 [tool.uv]
+default-groups = ["dexmg"]
+conflicts = [[{ group = "dexmg" }, { group = "libero" }]]
 override-dependencies = [
     "numpy>=2.0",
     "huggingface-hub>=0.34",
