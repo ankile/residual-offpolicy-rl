@@ -363,8 +363,6 @@ def _run_rollouts(
                         font=_ROLLOUT_FONT,
                     )
                     video_writer.append_data(annotated_frame)
-            video_writer.close()
-            video_writer = None
         except BaseException as exc:
             worker_error.append(exc)
             # Drain queue so a blocked producer can never deadlock on a full bounded queue
@@ -641,6 +639,7 @@ def main(cfg: argparse.Namespace):
             camera_keys=camera_keys,
             include_state=not cfg.disable_proprioceptive_obs,
             preload_images=cfg.preload_images,
+            share_memory=cfg.num_workers > 0,
             download_videos=True,
         )
     else:

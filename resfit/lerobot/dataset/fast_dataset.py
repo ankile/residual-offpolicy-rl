@@ -101,56 +101,26 @@ def dataloader_worker_init(_worker_id: int) -> None:
     preload_torchcodec_npp()
 
 
-def _is_video_uniform_fps(decoder: Any, fps: float, n_frames: int, tolerance_s: float = 1e-4) -> bool:
-    """Verify constant FPS and frame-index-to-PTS alignment across sampled positions in a video."""
-    if n_frames <= 0:
-        return True
-    avg_fps = decoder.metadata.average_fps
-    if avg_fps is None or abs(avg_fps - fps) > 1e-3:
-        return False
-    probe_indices = sorted({0, n_frames // 4, n_frames // 2, (3 * n_frames) // 4, n_frames - 1})
-    pts = decoder.get_frames_at(indices=probe_indices).pts_seconds
-    expected = torch.tensor([idx / fps for idx in probe_indices], dtype=pts.dtype)
-    return bool((pts - expected).abs().max().item() <= tolerance_s)
-
-
-def _decode_frames_by_timestamps(
-    decoder: Any,
-    timestamps: list[float],
-    video_path: str,
-    tolerance_s: float = 1e-4,
-) -> torch.Tensor:
-    """Fallback timestamp-validated decode matching stock LeRobot tolerance checks."""
-    frame_batch = decoder.get_frames_played_at(timestamps)
-    loaded_ts = frame_batch.pts_seconds
-    queried_ts = torch.tensor(timestamps, dtype=loaded_ts.dtype)
-    diffs = (loaded_ts - queried_ts).abs()
-    if bool((diffs > tolerance_s).any().item()):
-        raise FrameTimestampError(
-            f"Decoded timestamps exceed tolerance_s={tolerance_s} in {video_path}: "
-            f"max_diff={diffs.max().item():.6f}s"
-        )
-    return frame_batch.data.contiguous()
-
-
 def _ensure_files_downloaded(
     meta: LeRobotDatasetMetadata,
     camera_keys: list[str],
     download_videos: bool = True,
+    num_episodes: int | None = None,
 ) -> None:
     """Download only missing Parquet data files and selected camera video files from HF Hub."""
     episodes = meta.episodes
+    n_eps = meta.total_episodes if num_episodes is None else min(num_episodes, meta.total_episodes)
     required_rel_paths: set[str] = set()
 
-    data_chunks = episodes["data/chunk_index"]
-    data_files = episodes["data/file_index"]
+    data_chunks = episodes["data/chunk_index"][:n_eps]
+    data_files = episodes["data/file_index"][:n_eps]
     for c, f in set(zip(data_chunks, data_files, strict=True)):
         required_rel_paths.add(meta.data_path.format(chunk_index=c, file_index=f))
 
     if download_videos and camera_keys:
         for cam_key in camera_keys:
-            vid_chunks = episodes[f"videos/{cam_key}/chunk_index"]
-            vid_files = episodes[f"videos/{cam_key}/file_index"]
+            vid_chunks = episodes[f"videos/{cam_key}/chunk_index"][:n_eps]
+            vid_files = episodes[f"videos/{cam_key}/file_index"][:n_eps]
             for c, f in set(zip(vid_chunks, vid_files, strict=True)):
                 required_rel_paths.add(meta.video_path.format(video_key=cam_key, chunk_index=c, file_index=f))
 
@@ -258,7 +228,9 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
         camera_keys: list[str] | None = None,
         include_state: bool = True,
         preload_images: bool = False,
+        share_memory: bool = False,
         download_videos: bool = True,
+        tolerance_s: float = 1e-4,
     ) -> None:
         super().__init__()
         preload_torchcodec_npp()
@@ -272,7 +244,9 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
         self.image_transforms = image_transforms
         self.include_state = include_state
         self.preload_images = preload_images
+        self.share_memory = share_memory
         self.delta_timestamps = delta_timestamps
+        self._tolerance_s = tolerance_s
 
         if camera_keys is None:
             self.camera_keys = list(self.meta.video_keys)
@@ -336,16 +310,13 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
                         deltas[-1],
                     )
 
-        # Video file & frame index mapping per camera
+        # Video file & frame index mapping per camera (matching stock LeRobot decoder average_fps)
         from torchcodec.decoders import VideoDecoder
 
         self._video_paths: dict[str, list[str]] = {}
         self._ep_video_file_id: dict[str, list[int]] = {}
-        self._ep_video_from_frame: dict[str, torch.Tensor] = {}
         self._frame_video_idx: dict[str, list[int]] = {}
-        self._frame_query_ts: dict[str, list[float] | None] = {}
-        self._video_uniform: dict[str, list[bool]] = {}
-        self._tolerance_s: float = 1e-4
+        self._frame_query_ts: dict[str, list[float]] = {}
 
         for cam_key in self.camera_keys:
             vid_chunks = episodes[f"videos/{cam_key}/chunk_index"]
@@ -364,32 +335,19 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
                     unique_paths.append(vpath)
                 ep_file_ids.append(fid)
 
-            self._video_paths[cam_key] = unique_paths
-            self._ep_video_file_id[cam_key] = ep_file_ids
-            self._ep_video_from_frame[cam_key] = torch.from_numpy(
-                np.rint(from_ts_np * self.fps).astype(np.int64)
-            )
-            query_ts_np = from_ts_np[ep_ids_np] + timestamps_np
-            frame_vid_idx_np = np.rint(query_ts_np * self.fps).astype(np.int32)
-            self._frame_video_idx[cam_key] = frame_vid_idx_np.tolist()
-
-            # Validate once per unique video file that frame indices align with presentation timestamps
-            max_frame_per_file = [-1] * len(unique_paths)
-            for ep_idx, fid in enumerate(ep_file_ids):
-                ep_last = self._ep_to_list[ep_idx] - 1
-                if ep_last >= self._ep_from_list[ep_idx]:
-                    fidx = int(frame_vid_idx_np[ep_last])
-                    if fidx > max_frame_per_file[fid]:
-                        max_frame_per_file[fid] = fidx
-
-            uniform_flags: list[bool] = []
+            avg_fps_per_file = np.empty(len(unique_paths), dtype=np.float64)
             for fid, vpath in enumerate(unique_paths):
                 probe = VideoDecoder(vpath, seek_mode="approximate", num_ffmpeg_threads=1)
-                uniform_flags.append(
-                    _is_video_uniform_fps(probe, self.fps, max_frame_per_file[fid] + 1, self._tolerance_s)
-                )
-            self._video_uniform[cam_key] = uniform_flags
-            self._frame_query_ts[cam_key] = None if all(uniform_flags) else query_ts_np.tolist()
+                avg_fps_per_file[fid] = float(probe.metadata.average_fps)
+
+            self._video_paths[cam_key] = unique_paths
+            self._ep_video_file_id[cam_key] = ep_file_ids
+            ep_file_ids_np = np.asarray(ep_file_ids, dtype=np.int64)
+            query_ts_np = from_ts_np[ep_ids_np] + timestamps_np
+            frame_fps_np = avg_fps_per_file[ep_file_ids_np[ep_ids_np]]
+            frame_vid_idx_np = np.rint(query_ts_np * frame_fps_np).astype(np.int32)
+            self._frame_video_idx[cam_key] = frame_vid_idx_np.tolist()
+            self._frame_query_ts[cam_key] = query_ts_np.tolist()
 
         # Lazy per-worker decoders (disk mode) & optional preloaded uint8 tensors (RAM mode)
         self._decoders: dict[str, Any] = {}
@@ -405,8 +363,10 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
         total_bytes = 0
         max_workers = min(8, os.cpu_count() or 1)
 
-        # Pre-allocate one contiguous uint8 tensor per unique video file and decode chunks in parallel
-        decode_tasks: list[tuple[str, torch.Tensor, int, int]] = []
+        # Pre-allocate one contiguous uint8 tensor + float64 PTS array per unique video file
+        decode_tasks: list[tuple[str, torch.Tensor, torch.Tensor, int, int]] = []
+        pts_per_cam: dict[str, list[torch.Tensor]] = {}
+
         for cam_key in self.camera_keys:
             unique_paths = self._video_paths[cam_key]
             ep_file_ids = self._ep_video_file_id[cam_key]
@@ -415,47 +375,72 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
             # Compute exact max frame needed per unique video file
             max_frame_per_file = [-1] * len(unique_paths)
             for ep_idx, fid in enumerate(ep_file_ids):
-                ep_last = self._ep_to_list[ep_idx] - 1
-                if ep_last >= self._ep_from_list[ep_idx]:
-                    fidx = frame_vid_idx[ep_last]
-                    if fidx > max_frame_per_file[fid]:
-                        max_frame_per_file[fid] = fidx
+                ep_s = self._ep_from_list[ep_idx]
+                ep_e = self._ep_to_list[ep_idx]
+                if ep_e > ep_s:
+                    fmax = max(frame_vid_idx[ep_s:ep_e])
+                    if fmax > max_frame_per_file[fid]:
+                        max_frame_per_file[fid] = fmax
 
             cam_tensors: list[torch.Tensor] = []
+            cam_pts: list[torch.Tensor] = []
             for fid, vpath in enumerate(unique_paths):
-                if not self._video_uniform[cam_key][fid]:
-                    raise FrameTimestampError(
-                        f"Cannot preload non-uniform/misaligned video {vpath} by frame index; "
-                        "disable --preload_images to use timestamp-validated decoding."
-                    )
                 n_frames = max_frame_per_file[fid] + 1
                 probe_dec = VideoDecoder(vpath, seek_mode="approximate", num_ffmpeg_threads=1)
                 sample_frame = probe_dec[0]
                 c, h, w = sample_frame.shape
-                vid_tensor = torch.empty((n_frames, c, h, w), dtype=torch.uint8).share_memory_()
+                vid_tensor = torch.empty((n_frames, c, h, w), dtype=torch.uint8)
+                if self.share_memory:
+                    vid_tensor.share_memory_()
+                pts_tensor = torch.empty(n_frames, dtype=torch.float64)
                 total_bytes += vid_tensor.numel() * vid_tensor.element_size()
                 cam_tensors.append(vid_tensor)
+                cam_pts.append(pts_tensor)
 
                 # Split long videos into ~8 chunks so multiple threads decode in parallel
                 chunk_size = max(1024, (n_frames + max_workers - 1) // max_workers)
                 for start in range(0, n_frames, chunk_size):
                     stop = min(start + chunk_size, n_frames)
-                    decode_tasks.append((vpath, vid_tensor, start, stop))
+                    decode_tasks.append((vpath, vid_tensor, pts_tensor, start, stop))
             self._preloaded_videos[cam_key] = cam_tensors
+            pts_per_cam[cam_key] = cam_pts
 
-        def _decode_chunk(task: tuple[str, torch.Tensor, int, int]) -> None:
-            vpath, dst, start, stop = task
+        def _decode_chunk(task: tuple[str, torch.Tensor, torch.Tensor, int, int]) -> None:
+            vpath, dst, pts_dst, start, stop = task
             dec = VideoDecoder(vpath, seek_mode="approximate", num_ffmpeg_threads=1)
-            dst[start:stop] = dec.get_frames_in_range(start, stop).data
+            fb = dec.get_frames_in_range(start, stop)
+            dst[start:stop] = fb.data
+            pts_dst[start:stop] = fb.pts_seconds
 
         if len(decode_tasks) > 1 and max_workers > 1:
             with ThreadPoolExecutor(max_workers=min(max_workers, len(decode_tasks))) as pool:
-                # Consume iterator so any worker exception propagates immediately
                 for _ in pool.map(_decode_chunk, decode_tasks):
                     pass
         else:
             for task in decode_tasks:
                 _decode_chunk(task)
+
+        # Validate every single dataset timestamp against its decoded PTS
+        for cam_key in self.camera_keys:
+            ep_file_ids = self._ep_video_file_id[cam_key]
+            frame_vid_idx = self._frame_video_idx[cam_key]
+            query_ts_list = self._frame_query_ts[cam_key]
+            cam_pts = pts_per_cam[cam_key]
+            for ep_idx, fid in enumerate(ep_file_ids):
+                ep_s = self._ep_from_list[ep_idx]
+                ep_e = self._ep_to_list[ep_idx]
+                if ep_e <= ep_s:
+                    continue
+                fidx_t = torch.tensor(frame_vid_idx[ep_s:ep_e], dtype=torch.long)
+                qts_t = torch.tensor(query_ts_list[ep_s:ep_e], dtype=torch.float64)
+                diffs = (cam_pts[fid][fidx_t] - qts_t).abs()
+                if not bool((diffs < self._tolerance_s).all().item()):
+                    bad_pos = int((diffs >= self._tolerance_s).nonzero(as_tuple=False)[0].item())
+                    raise FrameTimestampError(
+                        f"Preloaded timestamp mismatch in {self._video_paths[cam_key][fid]} "
+                        f"(ep={ep_idx}, frame={bad_pos}): diff={diffs[bad_pos].item():.6f}s >= "
+                        f"tolerance_s={self._tolerance_s}"
+                    )
 
         elapsed = time.perf_counter() - t0
         logger.info(
@@ -521,10 +506,11 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
             else:
                 item[col_name] = col_data[idx]
 
-        # Video frames
+        # Video frames (with per-frame PTS tolerance validation matching stock LeRobot)
         for cam_key in self.camera_keys:
             vfile_id = self._ep_video_file_id[cam_key][ep_idx]
             frame_idx_list = self._frame_video_idx[cam_key]
+            query_ts_list = self._frame_query_ts[cam_key]
             vid_deltas = self._video_deltas.get(cam_key)
 
             if vid_deltas is not None:
@@ -542,19 +528,26 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
                 else:
                     vpath = self._video_paths[cam_key][vfile_id]
                     decoder = self._get_decoder(vpath)
-                    if not self._video_uniform[cam_key][vfile_id]:
-                        q_ts = self._frame_query_ts[cam_key]
-                        assert q_ts is not None
-                        raw = _decode_frames_by_timestamps(
-                            decoder, [q_ts[c] for c in clamped], vpath, self._tolerance_s
-                        )
-                        if len(clamped) == 1:
-                            raw = raw.squeeze(0)
-                        frames = raw.float().div_(255.0)
-                    elif len(vid_frames) == 1:
-                        frames = decoder[vid_frames[0]].contiguous().float().div_(255.0)
+                    fb = decoder.get_frames_at(indices=vid_frames)
+                    if len(vid_frames) == 1:
+                        q_ts = query_ts_list[clamped[0]]
+                        pts = fb.pts_seconds[0].item()
+                        if abs(pts - q_ts) >= self._tolerance_s:
+                            raise FrameTimestampError(
+                                f"Timestamp mismatch in {vpath}: queried={q_ts}, loaded={pts}, "
+                                f"tolerance_s={self._tolerance_s}"
+                            )
+                        frames = fb.data[0].contiguous().float().div_(255.0)
                     else:
-                        frames = decoder.get_frames_at(indices=vid_frames).data.contiguous().float().div_(255.0)
+                        q_ts_t = torch.tensor([query_ts_list[c] for c in clamped], dtype=fb.pts_seconds.dtype)
+                        dist = torch.cdist(q_ts_t[:, None], fb.pts_seconds[:, None], p=1)
+                        min_d, argmin_d = dist.min(1)
+                        if not bool((min_d < self._tolerance_s).all().item()):
+                            raise FrameTimestampError(
+                                f"Timestamp mismatch in {vpath}: max_diff={min_d.max().item():.6f}s >= "
+                                f"tolerance_s={self._tolerance_s}"
+                            )
+                        frames = fb.data[argmin_d].contiguous().float().div_(255.0)
             else:
                 vid_frame = frame_idx_list[idx]
                 if self.preload_images:
@@ -562,17 +555,15 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
                 else:
                     vpath = self._video_paths[cam_key][vfile_id]
                     decoder = self._get_decoder(vpath)
-                    if not self._video_uniform[cam_key][vfile_id]:
-                        q_ts = self._frame_query_ts[cam_key]
-                        assert q_ts is not None
-                        frames = (
-                            _decode_frames_by_timestamps(decoder, [q_ts[idx]], vpath, self._tolerance_s)
-                            .squeeze(0)
-                            .float()
-                            .div_(255.0)
+                    fb = decoder.get_frames_at(indices=[vid_frame])
+                    q_ts = query_ts_list[idx]
+                    pts = fb.pts_seconds[0].item()
+                    if abs(pts - q_ts) >= self._tolerance_s:
+                        raise FrameTimestampError(
+                            f"Timestamp mismatch in {vpath}: queried={q_ts}, loaded={pts}, "
+                            f"tolerance_s={self._tolerance_s}"
                         )
-                    else:
-                        frames = decoder[vid_frame].contiguous().float().div_(255.0)
+                    frames = fb.data[0].contiguous().float().div_(255.0)
 
             if self.image_transforms is not None:
                 frames = self.image_transforms(frames)
@@ -592,11 +583,12 @@ def iter_episodes_torchcodec(
     image_keys: list[str],
     num_episodes: int | None = None,
     extra_image_keys: list[str] | None = None,
+    tolerance_s: float = 1e-4,
 ) -> Iterator[dict[str, Any]]:
     """Sequentially yield per-episode tensors decoded via TorchCodec.
 
     Peak memory is O(1 episode) while reading videos sequentially via
-    ``VideoDecoder.get_frames_in_range``.
+    ``VideoDecoder.get_frames_in_range`` and validating every frame's PTS.
     """
     preload_torchcodec_npp()
     from torchcodec.decoders import VideoDecoder
@@ -605,8 +597,9 @@ def iter_episodes_torchcodec(
         dataset_or_meta.meta if hasattr(dataset_or_meta, "meta") else dataset_or_meta
     )
     all_cam_keys = list(dict.fromkeys([*image_keys, *(extra_image_keys or [])]))
+    n_eps = meta.total_episodes if num_episodes is None else min(num_episodes, meta.total_episodes)
 
-    _ensure_files_downloaded(meta, all_cam_keys, download_videos=True)
+    _ensure_files_downloaded(meta, all_cam_keys, download_videos=True, num_episodes=n_eps)
 
     lowdim_cols = [
         "observation.state",
@@ -616,7 +609,6 @@ def iter_episodes_torchcodec(
         "episode_index",
         "timestamp",
     ]
-    n_eps = meta.total_episodes if num_episodes is None else min(num_episodes, meta.total_episodes)
     data = _load_parquet_columns(meta, columns=lowdim_cols, num_episodes=n_eps)
     states_all = data["observation.state"]
     actions_all = data["action"]
@@ -629,8 +621,8 @@ def iter_episodes_torchcodec(
     assert isinstance(frame_idx_all, torch.Tensor)
     assert isinstance(timestamps_all, torch.Tensor)
 
-    # Cache one active (video_path, VideoDecoder, is_uniform_fps) per camera
-    active_decoders: dict[str, tuple[str, Any, bool]] = {}
+    # Cache one active (video_path, VideoDecoder, average_fps) per camera
+    active_decoders: dict[str, tuple[str, Any, float]] = {}
 
     for ep_idx in range(n_eps):
         ep = meta.episodes[ep_idx]
@@ -650,29 +642,37 @@ def iter_episodes_torchcodec(
 
         for cam_key in all_cam_keys:
             vpath = str(meta.root / meta.get_video_file_path(ep_idx, cam_key))
-            from_ts = float(ep[f"videos/{cam_key}/from_timestamp"])
-            query_ts = from_ts + ep_ts
-            frame_indices = np.rint(query_ts * meta.fps).astype(np.int64)
-
             cached = active_decoders.get(cam_key)
             if cached is None or cached[0] != vpath:
                 decoder = VideoDecoder(vpath, seek_mode="approximate", num_ffmpeg_threads=1)
-                n_total_vid = int(decoder.metadata.num_frames or 0)
-                is_uniform = _is_video_uniform_fps(decoder, meta.fps, n_total_vid)
-                active_decoders[cam_key] = (vpath, decoder, is_uniform)
+                avg_fps = float(decoder.metadata.average_fps)
+                active_decoders[cam_key] = (vpath, decoder, avg_fps)
             else:
-                _, decoder, is_uniform = cached
+                _, decoder, avg_fps = cached
 
-            if not is_uniform:
-                frames = _decode_frames_by_timestamps(decoder, query_ts.tolist(), vpath)
+            from_ts = float(ep[f"videos/{cam_key}/from_timestamp"])
+            query_ts = from_ts + ep_ts
+            frame_indices = np.rint(query_ts * avg_fps).astype(np.int64)
+
+            if length == 0:
+                ep_dict[cam_key] = torch.empty((0, 0, 0, 0), dtype=torch.uint8)
+                continue
+
+            start_frame = int(frame_indices[0])
+            if np.array_equal(frame_indices, np.arange(start_frame, start_frame + length, dtype=np.int64)):
+                fb = decoder.get_frames_in_range(start_frame, start_frame + length)
             else:
-                start_frame = int(frame_indices[0])
-                if length > 0 and np.array_equal(
-                    frame_indices, np.arange(start_frame, start_frame + length, dtype=np.int64)
-                ):
-                    frames = decoder.get_frames_in_range(start_frame, start_frame + length).data.contiguous()
-                else:
-                    frames = decoder.get_frames_at(indices=frame_indices.tolist()).data.contiguous()
-            ep_dict[cam_key] = frames
+                fb = decoder.get_frames_at(indices=frame_indices.tolist())
+
+            qts_t = torch.from_numpy(query_ts).to(dtype=fb.pts_seconds.dtype)
+            diffs = (fb.pts_seconds - qts_t).abs()
+            if not bool((diffs < tolerance_s).all().item()):
+                bad_pos = int((diffs >= tolerance_s).nonzero(as_tuple=False)[0].item())
+                raise FrameTimestampError(
+                    f"Timestamp mismatch in {vpath} (ep={ep_idx}, frame={bad_pos}): "
+                    f"queried={query_ts[bad_pos]}, loaded={fb.pts_seconds[bad_pos].item()}, "
+                    f"tolerance_s={tolerance_s}"
+                )
+            ep_dict[cam_key] = fb.data.contiguous()
 
         yield ep_dict

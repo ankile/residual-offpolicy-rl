@@ -171,6 +171,10 @@ def run_dexmg_evaluation(
     done_episodes = 0
     obs, _ = env.reset()
 
+    # Initialize progress display with dots before starting the background writer thread
+    progress_dots = ["."] * num_episodes
+    print(f"Evaluating {num_episodes} episodes: {''.join(progress_dots)}", end="", flush=True)
+
     if record_video:
         parent = Path(str(output_dir or "outputs")) / run_name.split("__")[0]
         parent.mkdir(parents=True, exist_ok=True)
@@ -201,8 +205,6 @@ def run_dexmg_evaluation(
                             font=video_font,
                         )
                         writer.append_data(annotated_fr)
-                writer.close()
-                writer = None
             except BaseException as exc:
                 worker_error.append(exc)
                 while True:
@@ -219,7 +221,6 @@ def run_dexmg_evaluation(
                             worker_error.append(exc)
 
         video_thread = threading.Thread(target=_video_worker, daemon=False)
-        video_thread.start()
 
     def _enqueue_video(item) -> None:
         assert video_queue is not None and video_thread is not None
@@ -233,10 +234,8 @@ def run_dexmg_evaluation(
                 if not video_thread.is_alive():
                     raise RuntimeError("Video writer thread terminated unexpectedly")
 
-    # Initialize progress display with dots
-    progress_dots = ["."] * num_episodes
-    print(f"Evaluating {num_episodes} episodes: {''.join(progress_dots)}", end="", flush=True)
-
+    if video_thread is not None:
+        video_thread.start()
     try:
         while done_episodes < num_episodes:
             # --------------------------------------------------------------
