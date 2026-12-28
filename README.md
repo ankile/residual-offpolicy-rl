@@ -92,3 +92,29 @@ uv run python -m resfit.rl_finetuning.scripts.train_residual_td3 \
     wandb.group=resfit \
     debug=false
 ```
+
+## Finetuning openpi's pi0.5 on LIBERO
+
+The residual policy can also run on top of [openpi](https://github.com/Physical-Intelligence/openpi)'s released `pi05_libero` checkpoint. There are two processes, each with its own environment: an openpi policy server, and the simulator plus residual RL. LIBERO needs robosuite 1.4 and DexMimicGen needs 1.5, so LIBERO also replaces the default environment:
+
+```bash
+git submodule update --init third_party/openpi
+uv sync --no-default-groups --group libero   # `uv sync` switches back to DexMimicGen
+
+# In a second terminal: downloads the checkpoint (12 GB) on first use
+XLA_PYTHON_CLIENT_PREALLOCATE=false GIT_LFS_SKIP_SMUDGE=1 \
+    uv run --project third_party/openpi python -m resfit.openpi.serve_policy --port 8000
+```
+
+A task is named `<suite>/<task index>`, for example `libero_90/37`. Measure the base policy to choose tasks with room to improve, convert a task's demonstrations, then train:
+
+```bash
+python -m resfit.libero.scripts.evaluate_base_policy --suites libero_90 --output-dir outputs/libero_base
+python -m resfit.libero.dataset.convert_libero_to_lerobot --task libero_90/37
+python -m resfit.rl_finetuning.scripts.train_residual_td3 --config-name=residual_td3_libero_config task=libero_90/37
+python -m resfit.libero.scripts.evaluate_residual --checkpoint <run dir>/models/latest.pt
+```
+
+`pi05_libero` was trained on the spatial, object, goal and 10 suites, not on `libero_90`. Training samples new scenes on every reset; evaluation uses the benchmark's 50 fixed initial states.
+
+On SLURM, `slurm/with_openpi_server.sh` sets up both environments on the node, starts the server and runs any of these commands next to it.

@@ -16,8 +16,7 @@ import gymnasium as gym
 import numpy as np
 import torch
 
-from resfit.dexmg.environments.dexmg import VectorizedEnvWrapper
-from resfit.lerobot.policies.act.modeling_act import ACTPolicy
+from resfit.rl_finetuning.wrappers.vec_env import VectorizedEnvWrapper
 
 
 class BasePolicyVecEnvWrapper:
@@ -37,14 +36,14 @@ class BasePolicyVecEnvWrapper:
     def __init__(
         self,
         vec_env: VectorizedEnvWrapper,
-        base_policy: ACTPolicy,
+        base_policy,
         action_scaler,
         state_standardizer,
     ):
         """
         Args:
             vec_env: Vectorized environment from create_vectorized_env
-            base_policy: Base policy (e.g., ACTPolicy) to augment with residual actions
+            base_policy: Base policy (ACTPolicy or OpenPIPolicy) to augment with residual actions
             action_scaler: ActionScaler object for scaling/unscaling actions (REQUIRED)
             state_standardizer: StateStandardizer object for standardizing states (REQUIRED)
         """
@@ -58,9 +57,6 @@ class BasePolicyVecEnvWrapper:
 
         # Get action dimension from the environment
         self.action_dim = vec_env.action_space.shape[-1]
-
-        # Store image keys from base policy config
-        self.image_keys = list(base_policy.config.image_features.keys())
 
         # Create modified observation space that includes base actions
         self._setup_observation_space()
@@ -144,16 +140,17 @@ class BasePolicyVecEnvWrapper:
         # Store the scaled action for replay buffer (already computed above)
         info["scaled_action"] = combined_naction
 
+        # The environments reset themselves on the final step, so raw_obs already belongs to the next episode.
+        # Drop the finished episode's remaining action chunk before asking for the next base action.
+        done = terminated | truncated
+        if done.any():
+            self.base_policy.reset(env_ids=torch.where(done)[0])
+
         # Get next base action from the base policy
         with torch.no_grad():
             base_action = self.base_policy.select_action(raw_obs)
 
         base_naction = self.action_scaler.scale(base_action)
-
-        # Handle policy reset for terminated environments
-        if terminated.any():
-            reset_ids = torch.where(terminated)[0]
-            self.base_policy.reset(env_ids=reset_ids)
 
         # Augment observations with base action and apply state standardization
         augmented_obs = self._augment_obs(raw_obs, base_naction)
