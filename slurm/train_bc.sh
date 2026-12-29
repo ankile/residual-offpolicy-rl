@@ -21,7 +21,6 @@ main() {
   local commit=$1 launch=$2 output=$3
   local LOCAL=${LOCAL:-/scr/$USER/resfit}
   local code=$LOCAL/code/$commit dataset run_dir=$LOCAL/bc/${SLURM_JOB_ID:?}
-  rm -rf "$run_dir"  # left over if the job was preempted on this node
   mkdir -p "$LOCAL/code" "$run_dir" "$output"
   echo "host $(hostname), job $SLURM_JOB_ID, commit $commit, $launch, started $(date)"
   nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader
@@ -67,6 +66,7 @@ print('found' if exists('$project/run_${WANDB_RUN_ID}_latest:latest') else 'none
     none) ;;
     *) echo "unexpected checkpoint lookup output: $checkpoint" >&2; exit 1 ;;
   esac
+  rm -rf "$run_dir"/bc_run_*  # left over if the job was preempted on this node
   "./$launch" "${resume[@]}"
   rsync -a "$run_dir"/bc_run_*/best "$output/"
   rm -rf "$run_dir"

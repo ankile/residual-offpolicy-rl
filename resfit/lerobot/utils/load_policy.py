@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 
 import torch
@@ -19,11 +20,12 @@ logger = logging.getLogger(__name__)
 
 
 def wandb_artifact_exists(name: str) -> bool:
-    """Like `wandb.Api().artifact_exists`, which also returns False when W&B cannot be reached."""
+    """Like `wandb.Api().artifact_exists`, which also returns False when the lookup itself fails."""
     try:
         wandb.Api().artifact(name)
     except wandb.errors.CommError as e:
-        if type(e.exc) is not ValueError:  # W&B raises a plain ValueError for "not found"
+        # The message is the only thing that tells a missing artifact or project from other failed lookups
+        if not re.match(r"(artifact|artifact membership|project) '.*' not found (in|under)( entity)? '", str(e.exc)):
             raise
         return False
     return True
@@ -142,4 +144,5 @@ def load_checkpoint(ckpt_dir: Path, policy, optimizer):
     # Keep the policy object: the optimizer updates its parameters, not those of a newly built policy
     load_model(policy, ckpt_dir / "policy" / "model.safetensors")
     optimizer.load_state_dict(state["optimizer"])
-    return state["step"]
+    # Not state["step"]: older "latest" checkpoints stored one less than the number of updates
+    return int(next(iter(optimizer.state.values()))["step"])

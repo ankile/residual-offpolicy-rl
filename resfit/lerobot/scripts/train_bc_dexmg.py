@@ -756,12 +756,10 @@ def main(cfg: argparse.Namespace):
         best_artifact = f"{project_path}/run_{cfg.resume_run_id}_best:latest"
         if wandb_artifact_exists(best_artifact):
             best_dir = Path(api.artifact(best_artifact).download(root=str(run_cache_dir / "best")))
-            best_state = torch.load(best_dir / "trainer_state.pt", map_location="cpu")
-            if "success_rate" in best_state:
-                best_success_rate = best_state["success_rate"]
-            else:  # Older checkpoints do not store it
+            best_success_rate = torch.load(best_dir / "trainer_state.pt", map_location="cpu").get("success_rate")
+            if best_success_rate is None:  # Older checkpoints do not store it
                 history = api.run(f"{project_path}/{cfg.resume_run_id}").scan_history(keys=["eval/success_rate"])
-                best_success_rate = max(row["eval/success_rate"] for row in history)
+                best_success_rate = max((row["eval/success_rate"] for row in history), default=None)
     elif cfg.resume_ckpt is not None:
         logger.info(colored(f"Resuming from local checkpoint {cfg.resume_ckpt}", "cyan"))
         start_step = load_checkpoint(Path(cfg.resume_ckpt), policy, optimizer)
@@ -769,12 +767,12 @@ def main(cfg: argparse.Namespace):
         # The best checkpoint of that run is next to the one we resume from
         prior_best = Path(cfg.resume_ckpt).resolve().parent / "best"
         if prior_best.is_dir():
-            best_state = torch.load(prior_best / "trainer_state.pt", map_location="cpu")
-            if "success_rate" in best_state:
-                shutil.copytree(prior_best, run_cache_dir / "best")
-                best_success_rate = best_state["success_rate"]
-            else:
-                logger.warning(f"{prior_best} has no success rate (older checkpoint), so the best one is chosen anew")
+            shutil.copytree(prior_best, run_cache_dir / "best")
+            best_success_rate = torch.load(prior_best / "trainer_state.pt", map_location="cpu").get("success_rate")
+    if best_success_rate is None:
+        logger.warning("The best checkpoint so far has no known success rate, so the best one is chosen anew")
+        shutil.rmtree(run_cache_dir / "best")
+        best_success_rate = 0.0
     if cfg.resume_run_id is not None or cfg.resume_ckpt is not None:
         logger.info(f"Resumed at step {start_step}, best success-rate so far: {best_success_rate * 100:.1f}%")
 
@@ -891,6 +889,8 @@ def main(cfg: argparse.Namespace):
 
         iter_ms = (time.perf_counter() - iter_start_t) * 1000
 
+        step += 1  # From here on, the number of completed updates
+
         # ------------------------------------------------------------------
         # Logging ----------------------------------------------------------
         # ------------------------------------------------------------------
@@ -915,49 +915,10 @@ def main(cfg: argparse.Namespace):
                     step=step,
                 )
 
-        step += 1  # From here on, the number of completed updates
-
-        # Checkpointing ----------------------------------------------
-        if step % cfg.save_freq == 0 or step == cfg.steps:
-            # 1) Save model-only weights (space-efficient, keeps history)
-            #    └── policy_step_<n>
-            model_dir = output_dir / f"policy_step_{step}"
-            model_dir.mkdir(parents=True, exist_ok=True)
-            policy.save_pretrained(model_dir / "policy")
-
-            # 2) Save full training state once under a constant "latest" directory
-            latest_dir = output_dir / "latest"
-            if latest_dir.exists():
-                # Remove previous to avoid stale files
-                shutil.rmtree(latest_dir)
-            save_checkpoint(latest_dir, step, policy, optimizer)
-
-            logger.info(
-                colored(
-                    f"Checkpoint saved (model-only @ {model_dir}, full state @ {latest_dir})",
-                    "magenta",
-                )
-            )
-
-            if cfg.wandb_enable:
-                # Log model-only artifact (no optimizer)
-                art_model = wandb.Artifact(name=f"run_{wandb.run.id}_model_step_{step}", type="model")
-                art_model.add_dir(str(model_dir))
-                wandb.log_artifact(art_model)
-
-                # Log/overwrite the "latest" artifact with full state for resume
-                art_latest = wandb.Artifact(name=f"run_{wandb.run.id}_latest", type="model")
-                art_latest.add_dir(str(latest_dir))
-                wandb.log_artifact(art_latest, aliases=["latest"])
-
         # ------------------------------------------------------------------
         # Rollout evaluation -----------------------------------------------
         # ------------------------------------------------------------------
-        if (
-            cfg.rollout_freq is not None
-            and cfg.eval_env is not None
-            and step % cfg.rollout_freq == 0
-        ):
+        if eval_env is not None and step % cfg.rollout_freq == 0:
             rollout_t0 = time.perf_counter()
 
             success_rate, video_path, final_fps = _run_rollouts(
@@ -1015,6 +976,40 @@ def main(cfg: argparse.Namespace):
                     art_best = wandb.Artifact(name=f"run_{wandb.run.id}_best", type="model")
                     art_best.add_dir(str(best_dir))
                     wandb.log_artifact(art_best, aliases=["best", "latest"])
+
+        # Checkpointing ----------------------------------------------
+        # After the rollouts, so that resuming from this checkpoint never skips an evaluation
+        if step % cfg.save_freq == 0 or step == cfg.steps:
+            # 1) Save model-only weights (space-efficient, keeps history)
+            #    └── policy_step_<n>
+            model_dir = output_dir / f"policy_step_{step}"
+            model_dir.mkdir(parents=True, exist_ok=True)
+            policy.save_pretrained(model_dir / "policy")
+
+            # 2) Save full training state once under a constant "latest" directory
+            latest_dir = output_dir / "latest"
+            if latest_dir.exists():
+                # Remove previous to avoid stale files
+                shutil.rmtree(latest_dir)
+            save_checkpoint(latest_dir, step, policy, optimizer)
+
+            logger.info(
+                colored(
+                    f"Checkpoint saved (model-only @ {model_dir}, full state @ {latest_dir})",
+                    "magenta",
+                )
+            )
+
+            if cfg.wandb_enable:
+                # Log model-only artifact (no optimizer)
+                art_model = wandb.Artifact(name=f"run_{wandb.run.id}_model_step_{step}", type="model")
+                art_model.add_dir(str(model_dir))
+                wandb.log_artifact(art_model)
+
+                # Log/overwrite the "latest" artifact with full state for resume
+                art_latest = wandb.Artifact(name=f"run_{wandb.run.id}_latest", type="model")
+                art_latest.add_dir(str(latest_dir))
+                wandb.log_artifact(art_latest, aliases=["latest"])
 
     logger.info(colored("Training finished!", "green", attrs=["bold"]))
     if cfg.wandb_enable:
