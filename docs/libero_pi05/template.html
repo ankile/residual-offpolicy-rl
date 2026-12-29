@@ -43,7 +43,7 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 
 <section class="band">
 <h1>Residual RL lifts pi0.5 to 98–&#8288;100% on five of six LIBERO tasks</h1>
-<p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. The sixth task is at 76%. Sixteen tasks are planned, with one seed each. None of the runs has finished, so these are early numbers.</p>
+<p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. The sixth task is at 86%. Thirteen tasks are running or planned, with one seed each, and three more are on hold. None of the runs has finished, so these are early numbers.</p>
 <div class="panel">
 <div class="key"><span><i class="tick"></i>pi0.5 alone</span><span style="--c:var(--ours)"><i class="dot"></i>With residual, latest evaluation</span><span style="--c:var(--ours)"><i class="ci"></i>95% interval</span></div>
 <div id="hero"></div>
@@ -53,25 +53,27 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 
 <section class="band">
 <h2>Same tasks as PLD and DSRL</h2>
-<p>These are the nine <code>libero_90</code> tasks with published curves. Each panel shows our run and theirs on the same axes. Only task 2 has results so far. Task 57 is queued, and so are 17 and 33. The other five are planned.</p>
-<p>DSRL (Berkeley) trained from openpi's public pi0 checkpoint on task 57. Our two runs there start from the same checkpoint and also execute 20 actions per prediction. One uses human demos and the other, like DSRL, uses none. PLD (NVIDIA) also starts from pi0 but does not say which checkpoint. We are measuring the public pi0 on its tasks to pick the closest starting policy for tasks 1, 21, 34, 46 and 47.</p>
+<p>These are the nine <code>libero_90</code> tasks with published curves. Each panel shows our run and theirs on the same axes. Only task 2 has results so far. Tasks 57, 33 and 17 are queued.</p>
+<p>DSRL (Berkeley) trained from openpi's public pi0 checkpoint on task 57. Our two runs there start from the same checkpoint and also execute 20 actions per prediction. One uses human demos and the other, like DSRL, uses none. </p>
+<p>PLD (NVIDIA) also starts from pi0 but does not say which checkpoint. It is almost certainly not the public one, which gets 0–2% on tasks 1, 2, 17, 21 and 34, where PLD's curves begin at 51–90%. We therefore start from the public policy closest to PLD's starting point. On task 33 that is pi0, at 40% against PLD's 48%. We run it from pi0.5 as well. On tasks 2, 46 and 47 it is pi0.5.</p>
+<p>On tasks 1, 17, 21 and 34 both public policies get 0–2%, so our residual has almost no successes to build on. Task 17 is queued to test whether it can learn from there. Tasks 1, 21 and 34 are on hold until then.</p>
 <div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span class="nodemo" style="--c:var(--ink)" hidden><i></i>Ours without demos</span><span><i class="dash"></i>Our starting policy alone</span><span style="--c:var(--pld)"><i></i>PLD</span><span style="--c:var(--dsrl)"><i></i>DSRL</span><span style="--c:var(--other)"><i></i>ResiP and V-GPS, run by DSRL's authors</span></div>
 <div class="grid three" id="compare"></div>
 <div class="panel" style="margin-top:14px"><table class="stack"><thead><tr><th></th><th>Ours</th><th>PLD</th><th>DSRL</th></tr></thead><tbody>
-<tr><th>Starting policy</th><td>pi0.5, or DSRL's pi0 on task 57. Neither was trained on these tasks</td><td>pi0; the paper does not say whether it was trained on these tasks</td><td>pi0, not trained on this task</td></tr>
+<tr><th>Starting policy</th><td>pi0.5, or the public pi0 on tasks 33 and 57. Neither was trained on these tasks</td><td>A pi0 that starts far above the public one. The paper does not say how it was trained</td><td>pi0, not trained on this task</td></tr>
 <tr><th>What RL learns</th><td>A correction added to each action</td><td>A correction added to each action</td><td>The input noise that steers pi0</td></tr>
 <tr><th>Extra data</th><td>50 human demos per task. One run each on tasks 57 and 64 uses none</td><td>50 successful episodes from its starting policy, per task</td><td>None described</td></tr>
-<tr><th>Tasks</th><td>Sixteen <code>libero_90</code> tasks, nine of them shared with PLD or DSRL</td><td>Eight <code>libero_90</code> tasks</td><td><code>libero_90/57</code>, where pi0.5 already gets 98%</td></tr>
+<tr><th>Tasks</th><td>Thirteen <code>libero_90</code> tasks, six of them shared with PLD or DSRL</td><td>Eight <code>libero_90</code> tasks</td><td><code>libero_90/57</code>, where pi0.5 already gets 98%</td></tr>
 <tr><th>Seeds</th><td>1</td><td>3</td><td>3</td></tr>
 <tr><th>Plotted</th><td>Success over the last 100 training episodes</td><td>Success over the last 100 training episodes</td><td>Success rate as published</td></tr>
 </tbody></table></div>
-<p class="note" style="margin-top:12px">PLD's starting policy looks much stronger than pi0.5 on some of these tasks. Its curves begin at 51–86% on tasks 1, 17, 21 and 34, where pi0.5 gets 0–2%. Curves are read off the figures in the papers' arXiv sources: <a href="https://arxiv.org/abs/2511.00091">PLD, Figure 5</a> and <a href="https://arxiv.org/abs/2506.15799">DSRL, Figure 8</a>. PLD and DSRL average 3 seeds. Our steps include the 10,000 warm-up steps collected before training starts.</p>
+<p class="note" style="margin-top:12px">Curves are read off the figures in the papers' arXiv sources: <a href="https://arxiv.org/abs/2511.00091">PLD, Figure 5</a> and <a href="https://arxiv.org/abs/2506.15799">DSRL, Figure 8</a>. PLD and DSRL average 3 seeds. Our steps include the 10,000 warm-up steps collected before training starts.</p>
 </section>
 
 <section class="band">
 <h2>Other tasks</h2>
 <p>The line is success over the last 100 training episodes (fewer at the start), as in PLD. The dots are separate tests on the fixed scenes.</p>
-<p>Task 64 fell from 38% to 0% in the first 20,000 steps, then climbed to 86% at 70,000 and 78% at 100,000. The human demos are the likely cause of the drop. They stack the bowls on the table and carry both to the tray, while pi0.5 takes one bowl to the tray and then fetches the other. At 20,000 steps the arm usually grabbed the bowl the demos start with, and pi0.5 then carried it straight to the tray. In the clips checked at 100,000 steps it is back to pi0.5's own order. A run without the demos has started, to test this.</p>
+<p>Task 64 fell from 38% to 0% in the first 20,000 steps, then climbed back to 86% at 70,000 and again at 120,000, with 68–78% in between. The human demos are the likely cause of the drop. They stack the bowls on the table and carry both to the tray, while pi0.5 takes one bowl to the tray and then fetches the other. At 20,000 steps the arm usually grabbed the bowl the demos start with, and pi0.5 then carried it straight to the tray. In the clips checked at 100,000 steps it is back to pi0.5's own order. A run without the demos is testing this. It has fallen less so far, from 42% to 26% in the first 10,000 steps, against 38% to 2% with the demos.</p>
 <div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span style="--c:var(--ours);"><i style="opacity:.35"></i>Ours, other attempts</span><span class="nodemo" style="--c:var(--ink)" hidden><i></i>Ours without demos</span><span><i class="dash"></i>pi0.5 alone</span></div>
 <div class="grid" id="curves"></div>
 <p class="note" style="margin-top:12px">The cluster interrupted the runs on tasks 2, 29, 70 and 38. Runs could not resume at first, so these four are training again from the start. The longest attempt is shown, with other attempts as faint lines.</p>
@@ -89,7 +91,7 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 <tr><th>Algorithm</th><td>Residual TD3 with a sparse success reward. Half of each batch comes from 50 human demos, half from online episodes</td></tr>
 <tr><th>Residual size</th><td>At most ±0.2 in normalized action units, per step</td></tr>
 <tr><th>Training length</th><td>200,000 steps after 10,000 warm-up steps; 4 updates per step; one environment</td></tr>
-<tr><th>Starting policy</th><td>Predicts from two cameras. pi0.5 runs 5 actions before predicting again, as in openpi's own LIBERO example. pi0 runs 20, as in DSRL</td></tr>
+<tr><th>Starting policy</th><td>Predicts from two cameras. pi0.5 runs 5 actions before predicting again, as in openpi's own LIBERO example. pi0 does the same on task 33 and runs 20 on task 57, as in DSRL</td></tr>
 <tr><th>Training scenes</th><td>New random object positions every episode. The 50 fixed test scenes are used only for evaluation</td></tr>
 <tr><th>Cost</th><td>One A40 GPU for about 24 hours per task, including pi0.5 inference</td></tr>
 </tbody></table></div>

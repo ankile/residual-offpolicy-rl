@@ -290,7 +290,9 @@ def run_dexmg_evaluation(
     }
 
     if wandb.run is not None:
-        wandb.log(metrics, step=global_step)
+        # W&B ignores steps it already has. A resumed run repeats some, so log a repeated evaluation at W&B's own step.
+        log_step = max(global_step, wandb.run.step)
+        wandb.log(metrics, step=log_step)
 
     # ------------------------------------------------------------------
     # 5. Q-trajectory plots --------------------------------------------
@@ -312,7 +314,7 @@ def run_dexmg_evaluation(
 
         # Log to W&B if available
         if wandb.run is not None:
-            wandb.log({"value/q_trajectories": wandb.Image(str(plot_path))}, step=global_step)
+            wandb.log({"value/q_trajectories": wandb.Image(str(plot_path))}, step=log_step)
 
     # ------------------------------------------------------------------
     # 6. Video dump + W&B logging --------------------------------------
@@ -332,7 +334,7 @@ def run_dexmg_evaluation(
         writer.close()
 
         if wandb.run is not None:
-            wandb.log({"eval/video": wandb.Video(str(video_path), format="mp4")}, step=global_step)
+            wandb.log({"eval/video": wandb.Video(str(video_path), format="mp4")}, step=log_step)
 
     # Restore training mode --------------------------------------------
     agent.train(True)

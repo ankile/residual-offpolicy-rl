@@ -6,8 +6,8 @@
 
 <dir> holds what the SLURM jobs write, where <run> is a task index, plus "-pi0" when training started from pi0:
 logs/resfit-l90-<run>-<job>.out, runs/libero_90_<run>-seed1/final_eval.json (runs/libero_90_<run>-nodemo-seed1 without
-demos), sweep/*.json (pi0.5, 20 episodes per task), base50/*.json (pi0.5, 50 episodes) and base50_pi0_replan20/*.json
-(pi0 as DSRL runs it, 50 episodes). Training rollouts come from W&B.
+demos), sweep/*.json (pi0.5, 20 episodes per task), base50/*.json (pi0.5, 50 episodes) and base50_pi0*/*.json (pi0, 50
+episodes; replan20 is DSRL's setting). Training rollouts come from W&B.
 """
 
 import argparse
@@ -71,7 +71,8 @@ def read_final(path: Path) -> dict | None:
 
 def read_base(root: Path, index: int, model: str) -> list | None:
     """[successes, episodes] of the starting policy alone, from the largest measurement there is."""
-    for directory in {"pi05_libero": ("base50", "sweep"), "pi0_libero": ("base50_pi0_replan20",)}[model]:
+    pi0 = "base50_pi0_replan20" if index == 57 else "base50_pi0"  # task 57 is run as DSRL does, the others as pi0.5
+    for directory in {"pi05_libero": ("base50", "sweep"), "pi0_libero": (pi0,)}[model]:
         path = root / directory / f"libero_90_{index}.json"
         if path.exists():
             d = json.loads(path.read_text())
