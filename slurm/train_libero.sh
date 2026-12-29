@@ -6,7 +6,8 @@
 #       bash slurm/train_libero.sh {port} <run dir> libero_90/0 seed=1 [more config overrides]
 #
 # HF_LEROBOT_HOME (converted demonstrations) must be set. A preempted job continues from its last evaluation when Slurm
-# requeues it.
+# requeues it. The job also requeues itself shortly before its time limit, so a long training can run in short jobs
+# (e.g. --time=7:30:00), which start sooner.
 set -euo pipefail
 
 port=$1 run_dir=$2 task=$3
@@ -15,7 +16,12 @@ shift 3
 # Checkpoints go to the run directory; the replay buffers (about 16 GB) stay on the node's local disk.
 export CACHE_DIR=$run_dir BUFFER_CACHE_DIR=$LOCAL/buffers/$SLURM_JOB_ID
 rm -rf "$BUFFER_CACHE_DIR"
-trap 'rm -rf "$BUFFER_CACHE_DIR"' EXIT
+(
+  sleep $((SLURM_JOB_END_TIME - $(date +%s) - 120))
+  echo "time limit reached, requeueing $(date)"
+  scontrol requeue "$SLURM_JOB_ID"
+) &
+trap 'rm -rf "$BUFFER_CACHE_DIR"; kill $!' EXIT
 mkdir -p "$run_dir" "$HF_LEROBOT_HOME/local"
 
 (
