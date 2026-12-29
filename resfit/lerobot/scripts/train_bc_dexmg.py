@@ -742,23 +742,25 @@ def main(cfg: argparse.Namespace):
     # Optionally resume from checkpoint (local folder or WandB artifact)
     # ---------------------------------------------------------------------
     start_step = 0
+    # Track the best evaluation success-rate achieved so far (used for early-stopping style checkpointing)
+    best_success_rate = 0.0
     if cfg.resume_run_id is not None:
         logger.info(colored(f"Resuming from WandB run {cfg.resume_run_id}", "cyan"))
         api = wandb.Api()
         # Compose the artifact path: <entity>/<project>/run_<id>_latest:latest
-        artifact_path = (
-            f"{(cfg.wandb_entity + '/' if cfg.wandb_entity else '')}"
-            f"{cfg.wandb_project}/run_{cfg.resume_run_id}_latest:latest"
-        )
-        artifact = api.artifact(artifact_path)
-        artifact_dir = Path(artifact.download())
+        project_path = f"{(cfg.wandb_entity + '/' if cfg.wandb_entity else '')}{cfg.wandb_project}"
+        artifact = api.artifact(f"{project_path}/run_{cfg.resume_run_id}_latest:latest")
+        start_step = load_checkpoint(Path(artifact.download()), policy, optimizer)
 
-        start_step, policy, optimizer = load_checkpoint(artifact_dir, policy, optimizer)
-        policy.to(device)
+        # Bring back the best checkpoint so far, so that only a better one replaces it
+        best_artifact = f"{project_path}/run_{cfg.resume_run_id}_best:latest"
+        if api.artifact_exists(best_artifact):
+            best_dir = Path(api.artifact(best_artifact).download(root=str(run_cache_dir / "best")))
+            best_success_rate = torch.load(best_dir / "trainer_state.pt", map_location="cpu")["success_rate"]
+        logger.info(f"Resumed at step {start_step}, best success-rate so far: {best_success_rate * 100:.1f}%")
     elif cfg.resume_ckpt is not None:
         logger.info(colored(f"Resuming from local checkpoint {cfg.resume_ckpt}", "cyan"))
-        start_step, policy, optimizer = load_checkpoint(Path(cfg.resume_ckpt), policy, optimizer)
-        policy.to(device)
+        start_step = load_checkpoint(Path(cfg.resume_ckpt), policy, optimizer)
 
     # ---------------------------------------------------------------------
     # Training loop
@@ -769,9 +771,6 @@ def main(cfg: argparse.Namespace):
 
     step = start_step
     eval_env = None  # type: ignore  # will hold the evaluation environment if created
-
-    # Track the best evaluation success-rate achieved so far (used for early-stopping style checkpointing)
-    best_success_rate = 0.0
 
     if cfg.rollout_freq and cfg.eval_env:
         # ------------------------------------------------------------------
@@ -994,7 +993,7 @@ def main(cfg: argparse.Namespace):
                 best_dir = output_dir / "best"
                 if best_dir.exists():
                     shutil.rmtree(best_dir)
-                save_checkpoint(best_dir, step, policy, optimizer)
+                save_checkpoint(best_dir, step, policy, optimizer, success_rate)
 
                 if cfg.wandb_enable:
                     # Overwrite/refresh the "best" artifact so that the most recent best checkpoint is easy to retrieve

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import torch
 import wandb
+from safetensors.torch import load_model
 
 from resfit.lerobot.policies.act.modeling_act import ACTPolicy
 from resfit.lerobot.policies.diffusion.modeling_diffusion import DiffusionPolicy
@@ -109,7 +110,7 @@ def load_policy(policy_dir: Path) -> ACTPolicy:
     raise ValueError(f"Unknown policy type: {policy_name_field}")
 
 
-def save_checkpoint(ckpt_dir: Path, step: int, policy, optimizer) -> None:
+def save_checkpoint(ckpt_dir: Path, step: int, policy, optimizer, success_rate: float | None = None) -> None:
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     # Save model weights + config
     policy.save_pretrained(ckpt_dir / "policy")
@@ -118,16 +119,16 @@ def save_checkpoint(ckpt_dir: Path, step: int, policy, optimizer) -> None:
         {
             "step": step,
             "optimizer": optimizer.state_dict(),
+            "success_rate": success_rate,
         },
         ckpt_dir / "trainer_state.pt",
     )
 
 
 def load_checkpoint(ckpt_dir: Path, policy, optimizer):
-    state_pth = ckpt_dir / "trainer_state.pt"
-    if not state_pth.exists():
-        raise FileNotFoundError(state_pth)
-    state = torch.load(state_pth, map_location="cpu")
-    policy_loaded = policy.from_pretrained(ckpt_dir / "policy")
+    """Load a checkpoint into *policy* and *optimizer* in place and return its step."""
+    state = torch.load(ckpt_dir / "trainer_state.pt", map_location="cpu")
+    # Keep the policy object: the optimizer updates its parameters, not those of a newly built policy
+    load_model(policy, ckpt_dir / "policy" / "model.safetensors")
     optimizer.load_state_dict(state["optimizer"])
-    return state["step"], policy_loaded, optimizer
+    return state["step"]

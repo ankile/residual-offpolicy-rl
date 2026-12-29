@@ -15,4 +15,6 @@ uv run python -m resfit.lerobot.scripts.train_bc_dexmg \
     --eval_render_size 224 \
     --eval_num_envs 16 \
     --eval_num_episodes 100 \
-    --wandb_enable
+    --save_freq 5000 \
+    --wandb_enable \
+    "$@"

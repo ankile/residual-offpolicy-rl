@@ -11,6 +11,8 @@
 #
 #   sbatch --output=<dir>/%x-%j.out slurm/train_bc.sh <commit> <launch script> <output dir>
 #
+# A preempted job continues from its last checkpoint on W&B. To continue another run, set WANDB_RUN_ID=<run id>.
+#
 # The commit must be pushed. Code, environment, dataset and checkpoints stay on the node's local disk ($LOCAL), because
 # the shared filesystem is slow for everyone when jobs train from it.
 set -euo pipefail
@@ -19,6 +21,7 @@ main() {
   local commit=$1 launch=$2 output=$3
   local LOCAL=${LOCAL:-/scr/$USER/resfit}
   local code=$LOCAL/code/$commit dataset run_dir=$LOCAL/bc/${SLURM_JOB_ID:?}
+  rm -rf "$run_dir"  # left over if the job was preempted on this node
   mkdir -p "$LOCAL/code" "$run_dir" "$output"
   echo "host $(hostname), job $SLURM_JOB_ID, commit $commit, $launch, started $(date)"
   nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader
@@ -28,6 +31,7 @@ main() {
   export HF_HOME=$LOCAL/huggingface HF_TOKEN_PATH=/iris/u/$USER/.cache/huggingface/token
   export WANDB_BASE_URL=https://api.wandb.ai WANDB_DIR=$run_dir WANDB_CACHE_DIR=$LOCAL/wandb-cache WANDB_DATA_DIR=$run_dir
   export CACHE_DIR=$run_dir MUJOCO_GL=egl PYTHONUNBUFFERED=1
+  export WANDB_RUN_ID=${WANDB_RUN_ID:-bc$SLURM_JOB_ID}
   (
     flock 9  # jobs on the same node set up one at a time
     if [ ! -d "$code" ]; then
@@ -52,7 +56,13 @@ main() {
   echo "setup finished $(date)"
 
   cd "$code"
-  "./$launch"
+  # Continue from the last checkpoint on W&B if there is one: after preemption, or for a WANDB_RUN_ID passed to sbatch
+  local project resume=()
+  project=$(grep -oP -- '--wandb_project \K\S+' "$launch")
+  if [ "$(uv run python -c "import wandb; print(wandb.Api().artifact_exists('$project/run_${WANDB_RUN_ID}_latest:latest'))")" = True ]; then
+    resume=(--resume_run_id "$WANDB_RUN_ID")
+  fi
+  "./$launch" "${resume[@]}"
   rsync -a "$run_dir"/bc_run_*/best "$output/"
   rm -rf "$run_dir"
   echo "finished $(date)"
