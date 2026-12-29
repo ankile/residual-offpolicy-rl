@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
+from unittest import mock
 
 import gymnasium as gym
 
@@ -756,13 +757,16 @@ def create_vectorized_env(
     else:
         # Use asynchronous vectorized environment for performance
         logger.debug("Production mode: using gymnasium.vector.AsyncVectorEnv")
-        vec_env = gym.vector.AsyncVectorEnv(
-            env_fns,
-            shared_memory=True,  # Avoid shared memory issues with complex observations
-            copy=True,  # Ensure observations are properly copied
-            context="spawn",  # Use spawn for CUDA compatibility
-            autoreset_mode=gym.vector.AutoresetMode.SAME_STEP,
-        )
+        # Every reset rebuilds the MuJoCo model on several threads. With glibc's default of one malloc arena per thread,
+        # the workers' memory grows with every reset, up to several GB each on many-core machines.
+        with mock.patch.dict(os.environ, MALLOC_ARENA_MAX="1"):
+            vec_env = gym.vector.AsyncVectorEnv(
+                env_fns,
+                shared_memory=True,  # Avoid shared memory issues with complex observations
+                copy=True,  # Ensure observations are properly copied
+                context="spawn",  # Use spawn for CUDA compatibility
+                autoreset_mode=gym.vector.AutoresetMode.SAME_STEP,
+            )
 
     # Propagate the desired video camera to all sub-environments
     # Each worker exposes `set_wrapper_attr(name, value)` which we call here
