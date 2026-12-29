@@ -1,5 +1,5 @@
 {
- "updated": "28 December 2026, 13:57",
+ "updated": "28 December 2026, 17:54",
  "warmup": 10000,
  "total": 200000,
  "tasks": [
@@ -25,6 +25,16 @@
     [
      40000,
      46,
+     50
+    ],
+    [
+     50000,
+     49,
+     50
+    ],
+    [
+     60000,
+     49,
      50
     ]
    ],
@@ -98,18 +108,96 @@
      0.98
     ],
     [
-     48647,
+     49922,
      0.98
+    ],
+    [
+     51979,
+     0.97
+    ],
+    [
+     53940,
+     0.97
+    ],
+    [
+     55936,
+     0.96
+    ],
+    [
+     57948,
+     0.97
+    ],
+    [
+     59927,
+     0.97
+    ],
+    [
+     60169,
+     0.97
     ]
    ],
-   "step": 39000,
+   "step": 50200,
    "final": null,
+   "running": false,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/8tcl5yd8",
+   "other_attempts": [
+    {
+     "step": 8900,
+     "running": true,
+     "evals": [
+      [
+       10000,
+       37,
+       50
+      ]
+     ],
+     "rolling": [
+      [
+       13951,
+       0.885
+      ],
+      [
+       15952,
+       0.881
+      ],
+      [
+       17988,
+       0.905
+      ],
+      [
+       18889,
+       0.919
+      ]
+     ],
+     "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/snv2sml2"
+    },
+    {
+     "step": 5382,
+     "running": false,
+     "evals": [
+      [
+       10000,
+       35,
+       50
+      ]
+     ],
+     "rolling": [
+      [
+       13726,
+       0.87
+      ],
+      [
+       15382,
+       0.892
+      ]
+     ],
+     "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/7v11ebry"
+    }
+   ],
    "base": [
     38,
     50
-   ],
-   "warming_up": false,
-   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/8tcl5yd8"
+   ]
   },
   {
    "index": 29,
@@ -133,6 +221,26 @@
     [
      40000,
      50,
+     50
+    ],
+    [
+     50000,
+     50,
+     50
+    ],
+    [
+     60000,
+     49,
+     50
+    ],
+    [
+     70000,
+     46,
+     50
+    ],
+    [
+     80000,
+     47,
      50
     ]
    ],
@@ -202,18 +310,103 @@
      0.97
     ],
     [
-     47748,
+     47825,
      0.96
+    ],
+    [
+     49978,
+     0.95
+    ],
+    [
+     51963,
+     0.95
+    ],
+    [
+     53974,
+     0.94
+    ],
+    [
+     55952,
+     0.95
+    ],
+    [
+     57970,
+     0.98
+    ],
+    [
+     59963,
+     0.99
+    ],
+    [
+     61980,
+     1.0
+    ],
+    [
+     63966,
+     1.0
+    ],
+    [
+     65989,
+     1.0
+    ],
+    [
+     67949,
+     1.0
+    ],
+    [
+     69955,
+     0.99
+    ],
+    [
+     71970,
+     0.99
+    ],
+    [
+     73988,
+     0.99
+    ],
+    [
+     75947,
+     0.98
+    ],
+    [
+     77981,
+     0.99
+    ],
+    [
+     79803,
+     0.99
+    ],
+    [
+     81962,
+     0.96
+    ],
+    [
+     83930,
+     0.97
+    ],
+    [
+     85939,
+     0.97
+    ],
+    [
+     87611,
+     0.97
+    ],
+    [
+     89971,
+     0.99
     ]
    ],
-   "step": 38000,
+   "step": 79971,
    "final": null,
+   "running": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/tfupi5dx",
+   "other_attempts": [],
    "base": [
     32,
     50
-   ],
-   "warming_up": false,
-   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/tfupi5dx"
+   ]
   },
   {
    "index": 70,
@@ -232,6 +425,11 @@
     [
      30000,
      49,
+     50
+    ],
+    [
+     40000,
+     50,
      50
     ]
    ],
@@ -285,57 +483,382 @@
      1.0
     ],
     [
-     38274,
+     39951,
+     1.0
+    ],
+    [
+     41987,
+     1.0
+    ],
+    [
+     43986,
+     1.0
+    ],
+    [
+     45939,
+     1.0
+    ],
+    [
+     46290,
      1.0
     ]
    ],
-   "step": 28600,
+   "step": 36290,
    "final": null,
+   "running": false,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/kjtyeuq3",
+   "other_attempts": [
+    {
+     "step": 24700,
+     "running": true,
+     "evals": [
+      [
+       10000,
+       40,
+       50
+      ],
+      [
+       20000,
+       42,
+       50
+      ],
+      [
+       30000,
+       45,
+       50
+      ]
+     ],
+     "rolling": [
+      [
+       15791,
+       0.727
+      ],
+      [
+       17988,
+       0.792
+      ],
+      [
+       19978,
+       0.822
+      ],
+      [
+       21991,
+       0.91
+      ],
+      [
+       23785,
+       0.95
+      ],
+      [
+       25943,
+       0.96
+      ],
+      [
+       27973,
+       0.97
+      ],
+      [
+       29952,
+       0.97
+      ],
+      [
+       31942,
+       0.98
+      ],
+      [
+       33938,
+       0.98
+      ],
+      [
+       34640,
+       0.98
+      ]
+     ],
+     "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/xq381skq"
+    }
+   ],
    "base": [
     35,
     50
-   ],
-   "warming_up": false,
-   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/kjtyeuq3"
+   ]
   },
   {
    "index": 60,
    "language": "pick up the black bowl on the left and put it in the tray",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     27,
+     50
+    ],
+    [
+     20000,
+     42,
+     50
+    ],
+    [
+     30000,
+     49,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     13898,
+     0.852
+    ],
+    [
+     15976,
+     0.825
+    ],
+    [
+     17981,
+     0.771
+    ],
+    [
+     19905,
+     0.831
+    ],
+    [
+     21993,
+     0.869
+    ],
+    [
+     23976,
+     0.9
+    ],
+    [
+     25990,
+     0.91
+    ],
+    [
+     27939,
+     0.95
+    ],
+    [
+     29999,
+     0.99
+    ],
+    [
+     31944,
+     0.98
+    ],
+    [
+     33957,
+     0.98
+    ],
+    [
+     35930,
+     0.98
+    ],
+    [
+     36793,
+     0.98
+    ]
+   ],
+   "step": 26900,
    "final": null,
+   "running": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/twe7wta6",
+   "other_attempts": [],
    "base": [
     29,
     50
-   ],
-   "warming_up": false
+   ]
   },
   {
    "index": 64,
    "language": "stack the right bowl on the left bowl and place them in the tray",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     19,
+     50
+    ],
+    [
+     20000,
+     1,
+     50
+    ],
+    [
+     30000,
+     0,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     17999,
+     0.0
+    ],
+    [
+     19999,
+     0.0
+    ],
+    [
+     21999,
+     0.0
+    ],
+    [
+     23999,
+     0.0
+    ],
+    [
+     25999,
+     0.0
+    ],
+    [
+     27923,
+     0.022
+    ],
+    [
+     29923,
+     0.02
+    ],
+    [
+     31746,
+     0.036
+    ],
+    [
+     33746,
+     0.033
+    ],
+    [
+     35746,
+     0.031
+    ],
+    [
+     36001,
+     0.045
+    ]
+   ],
+   "step": 26001,
    "final": null,
+   "running": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/xp479v9v",
+   "other_attempts": [],
    "base": [
     22,
     50
-   ],
-   "warming_up": false
+   ]
   },
   {
    "index": 38,
    "language": "put the right moka pot on the stove",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     18,
+     50
+    ],
+    [
+     20000,
+     48,
+     50
+    ],
+    [
+     30000,
+     49,
+     50
+    ],
+    [
+     40000,
+     45,
+     50
+    ],
+    [
+     50000,
+     48,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     15902,
+     0.571
+    ],
+    [
+     17949,
+     0.706
+    ],
+    [
+     19736,
+     0.787
+    ],
+    [
+     21994,
+     0.817
+    ],
+    [
+     23908,
+     0.836
+    ],
+    [
+     25915,
+     0.849
+    ],
+    [
+     27952,
+     0.89
+    ],
+    [
+     29966,
+     0.96
+    ],
+    [
+     31957,
+     0.96
+    ],
+    [
+     33959,
+     0.96
+    ],
+    [
+     35851,
+     0.97
+    ],
+    [
+     37905,
+     0.98
+    ],
+    [
+     39946,
+     0.97
+    ],
+    [
+     41775,
+     0.96
+    ],
+    [
+     43889,
+     0.93
+    ],
+    [
+     45889,
+     0.94
+    ],
+    [
+     47988,
+     0.94
+    ],
+    [
+     49615,
+     0.95
+    ],
+    [
+     51338,
+     0.94
+    ]
+   ],
+   "step": 41400,
    "final": null,
+   "running": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/51u71fsv",
+   "other_attempts": [],
    "base": [
     19,
     50
-   ],
-   "warming_up": true
+   ]
   },
   {
    "index": 33,
@@ -344,9 +867,11 @@
    "rolling": [],
    "step": null,
    "final": null,
+   "warming_up": false,
+   "other_attempts": [],
    "base": [
-    16,
-    20
+    45,
+    50
    ]
   },
   {
@@ -356,9 +881,11 @@
    "rolling": [],
    "step": null,
    "final": null,
+   "warming_up": false,
+   "other_attempts": [],
    "base": [
-    16,
-    20
+    45,
+    50
    ]
   },
   {
@@ -368,9 +895,11 @@
    "rolling": [],
    "step": null,
    "final": null,
+   "warming_up": false,
+   "other_attempts": [],
    "base": [
-    16,
-    20
+    44,
+    50
    ]
   },
   {
@@ -380,9 +909,11 @@
    "rolling": [],
    "step": null,
    "final": null,
+   "warming_up": false,
+   "other_attempts": [],
    "base": [
-    0,
-    20
+    1,
+    50
    ]
   }
  ],

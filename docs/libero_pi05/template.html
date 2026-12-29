@@ -42,8 +42,8 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 </style>
 
 <section class="band">
-<h1>Residual RL lifts pi0.5 from 64–76% to over 90% on its first three LIBERO tasks</h1>
-<p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. Ten tasks are planned. Runs are still going, with one seed each, so these are early numbers.</p>
+<h1>Residual RL lifts pi0.5 to 90% or more on five of six LIBERO tasks, and breaks the sixth</h1>
+<p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. Ten tasks are planned. The first six are still training, with one seed each, so these are early numbers.</p>
 <div class="panel">
 <div class="key"><span><i class="tick"></i>pi0.5 alone</span><span style="--c:var(--ours)"><i class="dot"></i>With residual, latest evaluation</span><span style="--c:var(--ours)"><i class="ci"></i>95% interval</span></div>
 <div id="hero"></div>
@@ -52,9 +52,11 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 </section>
 
 <section class="band">
-<h2>Success passes 90% within 10,000 training steps on all three</h2>
+<h2>Five tasks pass 90% within 20,000 training steps, one collapses</h2>
 <p>Each panel is one <code>libero_90</code> task. The line is success over the last 100 training episodes (fewer at the start), which is what PLD reports, so the two lines can be read against each other on the tasks both used. The dots are separate tests on the fixed scenes.</p>
-<div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span><i class="dash"></i>pi0.5 alone</span><span style="--c:var(--pld)"><i></i>PLD on the same task (published)</span></div>
+<p>On task 64, success fell from 38% before training to 0% at 20,000 steps. The likely cause is that the human demos solve it differently. They stack the bowls on the table and carry both to the tray, while pi0.5 takes one bowl to the tray and then fetches the other. After training, the arm usually grabs the bowl the demos start with, but pi0.5 still carries it straight to the tray and the second bowl is not stacked. No run has tested this explanation yet.</p>
+<p>Tasks 2 and 70 were interrupted by the cluster and restarted from zero. Their longest attempt is shown, with other attempts as faint lines.</p>
+<div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span style="--c:var(--ours);"><i style="opacity:.35"></i>Ours, other attempts</span><span><i class="dash"></i>pi0.5 alone</span><span style="--c:var(--pld)"><i></i>PLD on the same task (published)</span></div>
 <div class="grid" id="curves"></div>
 </section>
 
@@ -66,11 +68,11 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 <tr><th>Starting policy</th><td>pi0.5, not trained on these tasks</td><td>pi0; the paper does not say whether it was trained on these tasks</td><td>pi0, not trained on this task</td></tr>
 <tr><th>What RL learns</th><td>A correction added to each action</td><td>A correction added to each action</td><td>The input noise that steers pi0</td></tr>
 <tr><th>Extra data</th><td>50 human demos per task</td><td>50 successful episodes from its starting policy, per task</td><td>None described</td></tr>
-<tr><th>Tasks</th><td>Chosen from <code>libero_90</code>, mostly where pi0.5 gets 40–80%</td><td>Eight <code>libero_90</code> tasks</td><td><code>libero_90/57</code>. pi0.5 already gets 100% there, so we have no run on it</td></tr>
+<tr><th>Tasks</th><td>Ten <code>libero_90</code> tasks. pi0.5 gets 38–90% on nine and 2% on one</td><td>Eight <code>libero_90</code> tasks</td><td><code>libero_90/57</code>. pi0.5 already gets 98% there, so we have no run on it</td></tr>
 <tr><th>Seeds</th><td>1</td><td>3</td><td>3</td></tr>
 <tr><th>Plotted</th><td>Success over the last 100 training episodes</td><td>Success over the last 100 training episodes</td><td>Success rate as published</td></tr>
 </tbody></table></div>
-<p class="note" style="margin-top:12px">PLD's starting policy looks much stronger than pi0.5 on some of these tasks. Its curves begin at 51–86% on tasks 1, 17, 21 and 34, where pi0.5 got 0 of 20. Curves are read off the figures in the papers' arXiv sources: <a href="https://arxiv.org/abs/2511.00091">PLD, Figure 5</a> and <a href="https://arxiv.org/abs/2506.15799">DSRL, Figure 8</a>. ResiP and V-GPS are the baselines in DSRL's figure. Our steps include the 10,000 warm-up steps collected before training starts.</p>
+<p class="note" style="margin-top:12px">PLD's starting policy looks much stronger than pi0.5 on some of these tasks. Its curves begin at 51–86% on tasks 1, 17, 21 and 34, where pi0.5 gets 0–2%. Curves are read off the figures in the papers' arXiv sources: <a href="https://arxiv.org/abs/2511.00091">PLD, Figure 5</a> and <a href="https://arxiv.org/abs/2506.15799">DSRL, Figure 8</a>. ResiP and V-GPS are the baselines in DSRL's figure. Our steps include the 10,000 warm-up steps collected before training starts.</p>
 </section>
 
 <section class="band">
@@ -101,7 +103,7 @@ const pct=v=>Math.round(v*100)+'%',k=v=>v>=1000?Math.round(v/1000)+'k':v,rate=a=
 const ci=([s,n])=>{const z=1.96,p=s/n,d=1+z*z/n,c=(p+z*z/2/n)/d,h=z*Math.sqrt(p*(1-p)/n+z*z/4/n/n)/d;return[c-h,c+h]}
 const last=a=>a[a.length-1]
 $('#when').textContent=D.updated
-const status=t=>t.final?'Finished, 200-episode test':t.step?`Step ${k(t.step)} of ${k(D.total)}`:t.warming_up?'Collecting warm-up data':'Not started'
+const status=t=>t.final?'Finished, 200-episode test':t.step?`Step ${k(t.step)} of ${k(D.total)}${t.running?'':`, then restarted`}`:t.warming_up?'Collecting warm-up data':'Not started'
 $('#hero').innerHTML=D.tasks.map(t=>{
   const b=rate(t.final?t.final.base:t.base),e=t.final?t.final.residual:t.evals.length>1?last(t.evals).slice(1):null
   let m='',v=`<span>${pct(b)}</span>`
@@ -143,6 +145,7 @@ const figure=(host,title,sub,series,base,baseName='pi0.5 alone')=>{const f=docum
 
 for(const t of D.tasks){const s=[],pld=P.PLD.curves[t.index]
   if(pld)s.push({name:'PLD',color:'var(--pld)',pts:pld})
+  for(const a of t.other_attempts)if(a.rolling.length)s.push({name:'Ours, other attempt',color:'var(--ours)',op:.35,pts:a.rolling})
   if(t.rolling.length)s.push({name:'Ours, training episodes',color:'var(--ours)',pts:t.rolling})
   if(t.evals.length)s.push({name:'Ours, fixed test scenes',color:'var(--ours)',dots:1,pts:t.evals.map(e=>[e[0],e[1]/e[2]])})
   figure($('#curves'),`Task ${t.index}`,t.language[0].toUpperCase()+t.language.slice(1)+(t.evals.length?'':t.warming_up?' (warming up)':' (not started)'),s,rate(t.base))}

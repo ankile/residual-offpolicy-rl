@@ -10,7 +10,7 @@ sweep/*.json (20 episodes per task) and base50/*.json (50 episodes per task). Tr
 
 import argparse
 import json
-import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -24,17 +24,26 @@ WINDOW = 100  # training episodes per rolling success rate, as in PLD
 MIN_EPISODES = 20  # the first windows are shorter
 
 
-def read_log(path: Path) -> dict:
-    """Current step and the success rate of every evaluation in a training log."""
-    step, evals = None, []
-    text = path.read_text(errors="replace").replace("\r", "\n")
-    for line in text.split("\n"):
-        if m := re.match(r"\[(\d+)\]", line):
-            step = int(m[1])
-        if m := re.search(r"Evaluating \d+ episodes: ([✓✗]+)Done", line):
-            evals.append([10_000 * len(evals) + WARMUP_STEPS, m[1].count("✓"), len(m[1])])
-    # Simulator processes also print tracebacks on exit, so only a run that never trained counts as failed.
-    return {"step": step, "evals": evals, "warming_up": step is None and "Traceback" not in text}
+def started(root: Path, index: int) -> bool:
+    """Whether the task's newest job got past loading. Simulators also print tracebacks on exit, so check for training."""
+    logs = sorted((root / "logs").glob(f"resfit-l90-{index}-*.out"), key=lambda p: int(p.stem.split("-")[-1]))
+    return bool(logs) and "Warm-up" in logs[-1].read_text(errors="replace")
+
+
+def read_run(run) -> dict:
+    """Evaluations and training success of one W&B run. A preempted job's log is overwritten, but W&B keeps it all."""
+    n = run.config["eval_num_episodes"]
+    evals = {
+        x["_step"]: round(x["eval/success_rate"] * n)
+        for x in run.scan_history(keys=["_step", "eval/success_rate"], page_size=1_000)
+    }
+    return {
+        "step": run.summary.get("_step", 0),
+        "running": run.state == "running",
+        "evals": [[step + WARMUP_STEPS, successes, n] for step, successes in sorted(evals.items())],
+        "rolling": rolling_success(run),
+        "wandb": run.url,
+    }
 
 
 def rolling_success(run) -> list:
@@ -58,26 +67,24 @@ def main() -> None:
     sweep = [json.loads(p.read_text()) for p in sorted((args.root / "sweep").glob("*.json"))]
     sweep = [{k: d[k] for k in ("task", "language", "success_rate", "num_episodes")} for d in sweep]
     language = {d["task"]: d["language"] for d in sweep}
-    # One run per task: the newest that got as far as training.
-    wandb_runs = {}
-    for run in wandb.Api().runs(WANDB_PROJECT, order="+created_at"):
-        wandb_runs[run.config["task"]] = run
+    runs = list(wandb.Api().runs(WANDB_PROJECT, order="+created_at"))
+    with ThreadPoolExecutor(8) as pool:
+        histories = list(pool.map(read_run, runs))
 
     tasks = []
     for index in args.tasks:
         name = f"libero_90/{index}"
+        # Show the attempt that got furthest; the others are restarts after a preemption.
+        attempts = [h for run, h in zip(runs, histories, strict=True) if run.config["task"] == name]
+        attempts.sort(key=lambda h: h["step"], reverse=True)
         task = {"index": index, "language": language[name], "evals": [], "rolling": [], "step": None, "final": None}
+        task |= attempts[0] if attempts else {"warming_up": started(args.root, index)}
+        task["other_attempts"] = attempts[1:]
         base = args.root / "base50" / f"libero_90_{index}.json"
         if not base.exists():
             base = args.root / "sweep" / f"libero_90_{index}.json"
         base = json.loads(base.read_text())
         task["base"] = [round(base["success_rate"] * base["num_episodes"]), base["num_episodes"]]
-        logs = sorted((args.root / "logs").glob(f"resfit-l90-{index}-*.out"), key=lambda p: int(p.stem.split("-")[-1]))
-        if logs:
-            task |= read_log(logs[-1])
-        if name in wandb_runs:
-            task["rolling"] = rolling_success(wandb_runs[name])
-            task["wandb"] = wandb_runs[name].url
         final = args.root / "runs" / f"libero_90_{index}-seed1" / "final_eval.json"
         if final.exists():
             d = json.loads(final.read_text())
@@ -98,7 +105,9 @@ def main() -> None:
     page = (DOCS / "template.html").read_text().replace("/*DATA*/null", json.dumps(data).replace("</", "<\\/"))
     (DOCS / "index.html").write_text('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n' + page)
     for t in tasks:
-        print(t["index"], "base", t["base"], "step", t["step"], "evals", [e[1] for e in t["evals"]], "final", t["final"])
+        others = [(a["step"], [e[1] for e in a["evals"]]) for a in t["other_attempts"]]
+        evals = [e[1] for e in t["evals"]]
+        print(t["index"], "base", t["base"], "step", t["step"], "evals", evals, "final", t["final"], "other", others)
 
 
 if __name__ == "__main__":
