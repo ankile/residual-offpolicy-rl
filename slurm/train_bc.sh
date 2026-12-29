@@ -59,8 +59,8 @@ main() {
   local project checkpoint resume=()
   project=$(grep -oP -- '--wandb_project \K\S+' "$launch")
   # A plain assignment, so that the job stops if W&B cannot be reached instead of starting over
-  checkpoint=$(uv run python -c "from resfit.lerobot.utils.load_policy import wandb_artifact_exists as exists
-print('found' if exists('$project/run_${WANDB_RUN_ID}_latest:latest') else 'none')")
+  checkpoint=$(uv run python -c "from resfit.lerobot.utils.load_policy import find_wandb_checkpoint
+print('found' if find_wandb_checkpoint('$project', '$WANDB_RUN_ID') else 'none')")
   case $checkpoint in
     found) resume=(--resume_run_id "$WANDB_RUN_ID") ;;
     none) ;;

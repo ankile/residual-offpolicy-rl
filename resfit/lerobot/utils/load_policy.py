@@ -31,6 +31,14 @@ def wandb_artifact_exists(name: str) -> bool:
     return True
 
 
+def find_wandb_checkpoint(project_path: str, run_id: str) -> str | None:
+    """Return the artifact to resume a run from: its latest checkpoint, or its best one if no latest exists yet."""
+    for name in (f"{project_path}/run_{run_id}_latest:latest", f"{project_path}/run_{run_id}_best:latest"):
+        if wandb_artifact_exists(name):
+            return name
+    return None
+
+
 def download_policy_from_wandb(
     run_id: str,
     *,
@@ -145,4 +153,4 @@ def load_checkpoint(ckpt_dir: Path, policy, optimizer):
     load_model(policy, ckpt_dir / "policy" / "model.safetensors")
     optimizer.load_state_dict(state["optimizer"])
     # Not state["step"]: older "latest" checkpoints stored one less than the number of updates
-    return int(next(iter(optimizer.state.values()))["step"])
+    return max(int(s["step"]) for s in optimizer.state.values())

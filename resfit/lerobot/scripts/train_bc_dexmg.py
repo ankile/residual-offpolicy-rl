@@ -64,7 +64,12 @@ from resfit.lerobot.dataset.fast_dataset import (
 )
 from resfit.lerobot.policies.factory import make_policy, make_policy_config
 from resfit.lerobot.policies.pretrained import PreTrainedPolicy
-from resfit.lerobot.utils.load_policy import load_checkpoint, save_checkpoint, wandb_artifact_exists
+from resfit.lerobot.utils.load_policy import (
+    find_wandb_checkpoint,
+    load_checkpoint,
+    save_checkpoint,
+    wandb_artifact_exists,
+)
 
 # Set multiprocessing start method for CUDA compatibility
 # This must be done before any other multiprocessing operations
@@ -131,7 +136,7 @@ parser.add_argument(
     "--resume_run_id",
     type=str,
     default=None,
-    help="WandB run ID to resume from (grabs the 'latest' artifact to restore trainer state).",
+    help="WandB run ID to resume from (its 'latest' checkpoint, or 'best' if there is no latest).",
 )
 
 # ------------------------------------------------------------------
@@ -747,10 +752,12 @@ def main(cfg: argparse.Namespace):
     if cfg.resume_run_id is not None:
         logger.info(colored(f"Resuming from WandB run {cfg.resume_run_id}", "cyan"))
         api = wandb.Api()
-        # Compose the artifact path: <entity>/<project>/run_<id>_latest:latest
         project_path = f"{(cfg.wandb_entity + '/' if cfg.wandb_entity else '')}{cfg.wandb_project}"
-        artifact = api.artifact(f"{project_path}/run_{cfg.resume_run_id}_latest:latest")
-        start_step = load_checkpoint(Path(artifact.download()), policy, optimizer)
+        checkpoint = find_wandb_checkpoint(project_path, cfg.resume_run_id)
+        if checkpoint is None:
+            raise FileNotFoundError(f"WandB run {project_path}/{cfg.resume_run_id} has no checkpoint to resume from")
+        logger.info(f"Loading {checkpoint}")
+        start_step = load_checkpoint(Path(api.artifact(checkpoint).download()), policy, optimizer)
 
         # Bring back the best checkpoint so far, so that only a better one replaces it
         best_artifact = f"{project_path}/run_{cfg.resume_run_id}_best:latest"
@@ -770,8 +777,7 @@ def main(cfg: argparse.Namespace):
             shutil.copytree(prior_best, run_cache_dir / "best")
             best_success_rate = torch.load(prior_best / "trainer_state.pt", map_location="cpu").get("success_rate")
     if best_success_rate is None:
-        logger.warning("The best checkpoint so far has no known success rate, so the best one is chosen anew")
-        shutil.rmtree(run_cache_dir / "best")
+        logger.warning("The best checkpoint so far has no known success rate, so any success replaces it")
         best_success_rate = 0.0
     if cfg.resume_run_id is not None or cfg.resume_ckpt is not None:
         logger.info(f"Resumed at step {start_step}, best success-rate so far: {best_success_rate * 100:.1f}%")
