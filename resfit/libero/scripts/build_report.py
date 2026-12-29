@@ -40,6 +40,7 @@ def read_run(run) -> dict:
     return {
         "step": run.summary.get("_step", 0),
         "running": run.state == "running",
+        "demos": run.config["algo"]["offline_fraction"] > 0,
         "evals": [[step + WARMUP_STEPS, successes, n] for step, successes in sorted(evals.items())],
         "rolling": rolling_success(run),
         "wandb": run.url,
@@ -75,11 +76,13 @@ def main() -> None:
     for index in args.tasks:
         name = f"libero_90/{index}"
         # Show the attempt that got furthest; the others are restarts after a preemption.
-        attempts = [h for run, h in zip(runs, histories, strict=True) if run.config["task"] == name]
-        attempts.sort(key=lambda h: h["step"], reverse=True)
+        all_attempts = [h for run, h in zip(runs, histories, strict=True) if run.config["task"] == name]
+        all_attempts.sort(key=lambda h: h["step"], reverse=True)
+        attempts = [h for h in all_attempts if h["demos"]]
         task = {"index": index, "language": language[name], "evals": [], "rolling": [], "step": None, "final": None}
         task |= attempts[0] if attempts else {"warming_up": started(args.root, index)}
         task["other_attempts"] = attempts[1:]
+        task["no_demos"] = next((h for h in all_attempts if not h["demos"]), None)
         base = args.root / "base50" / f"libero_90_{index}.json"
         if not base.exists():
             base = args.root / "sweep" / f"libero_90_{index}.json"
@@ -108,6 +111,8 @@ def main() -> None:
         others = [(a["step"], [e[1] for e in a["evals"]]) for a in t["other_attempts"]]
         evals = [e[1] for e in t["evals"]]
         print(t["index"], "base", t["base"], "step", t["step"], "evals", evals, "final", t["final"], "other", others)
+        if t["no_demos"]:
+            print("  without demos: step", t["no_demos"]["step"], "evals", [e[1] for e in t["no_demos"]["evals"]])
 
 
 if __name__ == "__main__":

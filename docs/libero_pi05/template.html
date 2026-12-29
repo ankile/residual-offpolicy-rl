@@ -17,7 +17,7 @@ p{max-width:68ch;margin-block:0 14px}.band>p{margin-left:max(0px,calc((100% - 12
 a{color:inherit;text-underline-offset:3px}
 .panel{background:var(--panel);border-radius:6px;padding:clamp(14px,2vw,24px)}
 .key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--mute);margin-bottom:14px}
-.key span{display:inline-flex;align-items:center;gap:7px}
+.key span{display:inline-flex;align-items:center;gap:7px}.key span[hidden]{display:none}
 .key i{flex:none;width:18px;height:0;border-top:2.5px solid var(--c)}.key i.dash{border-top:2px dashed var(--mute)}.key i.dot{width:10px;height:10px;border:0;border-radius:50%;background:var(--c)}.key i.tick{width:3px;height:14px;border:0;background:var(--ink)}.key i.ci{height:8px;border:0;border-radius:4px;background:var(--c);opacity:.25}
 .row{display:grid;grid-template-columns:minmax(0,21rem) minmax(0,1fr) 7.5rem;gap:4px 20px;align-items:center;padding-block:9px;border-top:1px solid var(--grid)}
 .row:first-child{border:0}.row small{display:block;color:var(--mute);font-size:13px;line-height:1.35}.row b{font-weight:500;line-height:1.3;display:block}
@@ -42,8 +42,8 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 </style>
 
 <section class="band">
-<h1>Residual RL lifts pi0.5 to 90% or more on five of six LIBERO tasks, and breaks the sixth</h1>
-<p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. Ten tasks are planned. The first six are still training, with one seed each, so these are early numbers.</p>
+<h1>Residual RL lifts pi0.5 to 98–&#8288;100% on five of six LIBERO tasks</h1>
+<p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. The sixth task is at 78%. Ten tasks are planned, with one seed each. None of the runs has finished, so these are early numbers.</p>
 <div class="panel">
 <div class="key"><span><i class="tick"></i>pi0.5 alone</span><span style="--c:var(--ours)"><i class="dot"></i>With residual, latest evaluation</span><span style="--c:var(--ours)"><i class="ci"></i>95% interval</span></div>
 <div id="hero"></div>
@@ -52,11 +52,11 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 </section>
 
 <section class="band">
-<h2>Five tasks pass 90% within 20,000 training steps, one collapses</h2>
+<h2>Five tasks pass 90% within 20,000 training steps, the sixth collapses first</h2>
 <p>Each panel is one <code>libero_90</code> task. The line is success over the last 100 training episodes (fewer at the start), which is what PLD reports, so the two lines can be read against each other on the tasks both used. The dots are separate tests on the fixed scenes.</p>
-<p>On task 64, success fell from 38% before training to 0% at 20,000 steps. The likely cause is that the human demos solve it differently. They stack the bowls on the table and carry both to the tray, while pi0.5 takes one bowl to the tray and then fetches the other. After training, the arm usually grabs the bowl the demos start with, but pi0.5 still carries it straight to the tray and the second bowl is not stacked. No run has tested this explanation yet.</p>
-<p>Tasks 2 and 70 were interrupted by the cluster and restarted from zero. Their longest attempt is shown, with other attempts as faint lines.</p>
-<div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span style="--c:var(--ours);"><i style="opacity:.35"></i>Ours, other attempts</span><span><i class="dash"></i>pi0.5 alone</span><span style="--c:var(--pld)"><i></i>PLD on the same task (published)</span></div>
+<p>Task 64 fell from 38% to 0% in the first 20,000 steps, then climbed to 86% at 70,000 and 78% at 100,000. The human demos are the likely cause of the drop. They stack the bowls on the table and carry both to the tray, while pi0.5 takes one bowl to the tray and then fetches the other. At 20,000 steps the arm usually grabbed the bowl the demos start with, and pi0.5 then carried it straight to the tray. In the clips checked at 100,000 steps it is back to pi0.5's own order. A run without the demos is queued to test this.</p>
+<p>The cluster interrupted the runs on tasks 2, 29, 70 and 38, which are waiting for GPUs. Runs could not resume at first, so restarts began from zero. The longest attempt is shown, with other attempts as faint lines.</p>
+<div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span style="--c:var(--ours);"><i style="opacity:.35"></i>Ours, other attempts</span><span id="nodemo" style="--c:var(--ink)" hidden><i></i>Ours without demos</span><span><i class="dash"></i>pi0.5 alone</span><span style="--c:var(--pld)"><i></i>PLD on the same task (published)</span></div>
 <div class="grid" id="curves"></div>
 </section>
 
@@ -103,7 +103,7 @@ const pct=v=>Math.round(v*100)+'%',k=v=>v>=1000?Math.round(v/1000)+'k':v,rate=a=
 const ci=([s,n])=>{const z=1.96,p=s/n,d=1+z*z/n,c=(p+z*z/2/n)/d,h=z*Math.sqrt(p*(1-p)/n+z*z/4/n/n)/d;return[c-h,c+h]}
 const last=a=>a[a.length-1]
 $('#when').textContent=D.updated
-const status=t=>t.final?'Finished, 200-episode test':t.step?`Step ${k(t.step)} of ${k(D.total)}${t.running?'':`, then restarted`}`:t.warming_up?'Collecting warm-up data':'Not started'
+const status=t=>t.final?'Finished, 200-episode test':t.step?`Step ${k(t.step)} of ${k(D.total)}${t.running?'':t.other_attempts.some(a=>a.running)?', then restarted':', then interrupted'}`:t.warming_up?'Collecting warm-up data':'Not started'
 $('#hero').innerHTML=D.tasks.map(t=>{
   const b=rate(t.final?t.final.base:t.base),e=t.final?t.final.residual:t.evals.length>1?last(t.evals).slice(1):null
   let m='',v=`<span>${pct(b)}</span>`
@@ -148,6 +148,8 @@ for(const t of D.tasks){const s=[],pld=P.PLD.curves[t.index]
   for(const a of t.other_attempts)if(a.rolling.length)s.push({name:'Ours, other attempt',color:'var(--ours)',op:.35,pts:a.rolling})
   if(t.rolling.length)s.push({name:'Ours, training episodes',color:'var(--ours)',pts:t.rolling})
   if(t.evals.length)s.push({name:'Ours, fixed test scenes',color:'var(--ours)',dots:1,pts:t.evals.map(e=>[e[0],e[1]/e[2]])})
+  if(t.no_demos?.evals.length){$('#nodemo').hidden=false
+    s.push({name:'Without demos, training episodes',color:'var(--ink)',pts:t.no_demos.rolling},{name:'Without demos, fixed test scenes',color:'var(--ink)',dots:1,pts:t.no_demos.evals.map(e=>[e[0],e[1]/e[2]])})}
   figure($('#curves'),`Task ${t.index}`,t.language[0].toUpperCase()+t.language.slice(1)+(t.evals.length?'':t.warming_up?' (warming up)':' (not started)'),s,rate(t.base))}
 
 const run=D.tasks.filter(t=>t.rolling.length)
@@ -165,7 +167,7 @@ $('#mean90').textContent=pct(sw.reduce((a,d)=>a+d.success_rate,0)/sw.length)
   s+=`<text x="${W}" y="${H-4}" text-anchor="end">90 tasks, best to worst</text>`;g.innerHTML=s}
  g.onpointermove=e=>{const d=sw[e.target.dataset.i];d?show(e,[[pct(d.success_rate),`Task ${d.task.split('/')[1]}${chosen.has(d.task)?', chosen':''}`],['',d.language]]):hide()};g.onpointerleave=hide
  const ro=new ResizeObserver(draw);ro.observe(g)}
-$('#nums tbody').innerHTML=D.tasks.map(t=>`<tr><td>${t.index}</td><td class="n">${t.base[0]} of ${t.base[1]}</td><td class="n">${t.evals.map(e=>e[1]).join(', ')||'–'}${t.final?`. Final test: residual ${t.final.residual.join(' of ')}, pi0.5 ${t.final.base.join(' of ')}`:''}</td></tr>`).join('')
+$('#nums tbody').innerHTML=D.tasks.map(t=>`<tr><td>${t.index}</td><td class="n">${t.base[0]} of ${t.base[1]}</td><td class="n">${t.evals.map(e=>e[1]).join(', ')||'–'}${t.final?`. Final test: residual ${t.final.residual.join(' of ')}, pi0.5 ${t.final.base.join(' of ')}`:''}${t.no_demos?`. Without demos: ${t.no_demos.evals.map(e=>e[1]).join(', ')}`:''}</td></tr>`).join('')
 }
 </script>
 <script>for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i++;c.dataset.l=c.closest('table').rows[0].cells[i].textContent}</script>
