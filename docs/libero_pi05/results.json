@@ -1,5 +1,5 @@
 {
- "updated": "29 December 2026, 01:46",
+ "updated": "29 December 2026, 02:04",
  "warmup": 10000,
  "total": 200000,
  "tasks": [
@@ -197,7 +197,7 @@
     },
     {
      "step": 10000,
-     "running": false,
+     "running": true,
      "demos": true,
      "evals": [
       [
@@ -489,7 +489,7 @@
    "other_attempts": [
     {
      "step": 8934,
-     "running": false,
+     "running": true,
      "demos": true,
      "evals": [
       [
@@ -828,6 +828,11 @@
      110000,
      50,
      50
+    ],
+    [
+     120000,
+     49,
+     50
     ]
    ],
    "rolling": [
@@ -1046,9 +1051,17 @@
     [
      119954,
      0.99
+    ],
+    [
+     121965,
+     0.99
+    ],
+    [
+     122961,
+     0.99
     ]
    ],
-   "step": 109954,
+   "step": 112844,
    "final": null,
    "model": "pi0.5",
    "running": true,
@@ -1118,6 +1131,11 @@
     [
      110000,
      39,
+     50
+    ],
+    [
+     120000,
+     38,
      50
     ]
    ],
@@ -1329,16 +1347,32 @@
     [
      119967,
      0.62
+    ],
+    [
+     121853,
+     0.63
+    ],
+    [
+     122053,
+     0.64
     ]
    ],
-   "step": 109967,
+   "step": 112000,
    "final": null,
    "model": "pi0.5",
    "running": true,
    "demos": true,
    "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/xp479v9v",
    "other_attempts": [],
-   "no_demos": null,
+   "no_demos": {
+    "step": 0,
+    "running": true,
+    "demos": false,
+    "evals": [],
+    "rolling": [],
+    "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/fbddwjns",
+    "final": null
+   },
    "base": [
     22,
     50

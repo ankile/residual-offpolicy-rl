@@ -53,7 +53,7 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 
 <section class="band">
 <h2>Same tasks as PLD and DSRL</h2>
-<p>These are the nine <code>libero_90</code> tasks with published curves. Each panel shows our run and theirs on the same axes. Task 2 has results so far. The others are queued or planned.</p>
+<p>These are the nine <code>libero_90</code> tasks with published curves. Each panel shows our run and theirs on the same axes. Only task 2 has results so far. Task 57 is queued, and so are 17 and 33. The other five are planned.</p>
 <p>DSRL (Berkeley) trained from openpi's public pi0 checkpoint on task 57. Our two runs there start from the same checkpoint and also execute 20 actions per prediction. One uses human demos and the other, like DSRL, uses none. PLD (NVIDIA) also starts from pi0 but does not say which checkpoint. We are measuring the public pi0 on its tasks to pick the closest starting policy for tasks 1, 21, 34, 46 and 47.</p>
 <div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span class="nodemo" style="--c:var(--ink)" hidden><i></i>Ours without demos</span><span><i class="dash"></i>Our starting policy alone</span><span style="--c:var(--pld)"><i></i>PLD</span><span style="--c:var(--dsrl)"><i></i>DSRL</span><span style="--c:var(--other)"><i></i>ResiP and V-GPS, run by DSRL's authors</span></div>
 <div class="grid three" id="compare"></div>
@@ -71,10 +71,10 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 <section class="band">
 <h2>Other tasks</h2>
 <p>The line is success over the last 100 training episodes (fewer at the start), as in PLD. The dots are separate tests on the fixed scenes.</p>
-<p>Task 64 fell from 38% to 0% in the first 20,000 steps, then climbed to 86% at 70,000 and 78% at 100,000. The human demos are the likely cause of the drop. They stack the bowls on the table and carry both to the tray, while pi0.5 takes one bowl to the tray and then fetches the other. At 20,000 steps the arm usually grabbed the bowl the demos start with, and pi0.5 then carried it straight to the tray. In the clips checked at 100,000 steps it is back to pi0.5's own order. A run without the demos is queued to test this.</p>
+<p>Task 64 fell from 38% to 0% in the first 20,000 steps, then climbed to 86% at 70,000 and 78% at 100,000. The human demos are the likely cause of the drop. They stack the bowls on the table and carry both to the tray, while pi0.5 takes one bowl to the tray and then fetches the other. At 20,000 steps the arm usually grabbed the bowl the demos start with, and pi0.5 then carried it straight to the tray. In the clips checked at 100,000 steps it is back to pi0.5's own order. A run without the demos has started, to test this.</p>
 <div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span style="--c:var(--ours);"><i style="opacity:.35"></i>Ours, other attempts</span><span class="nodemo" style="--c:var(--ink)" hidden><i></i>Ours without demos</span><span><i class="dash"></i>pi0.5 alone</span></div>
 <div class="grid" id="curves"></div>
-<p class="note" style="margin-top:12px">The cluster interrupted the runs on tasks 2, 29, 70 and 38, which are waiting for GPUs. Runs could not resume at first, so restarts began from zero. The longest attempt is shown, with other attempts as faint lines.</p>
+<p class="note" style="margin-top:12px">The cluster interrupted the runs on tasks 2, 29, 70 and 38. Runs could not resume at first, so these four are training again from the start. The longest attempt is shown, with other attempts as faint lines.</p>
 </section>
 
 <section class="band">
