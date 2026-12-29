@@ -32,7 +32,7 @@ a{color:inherit;text-underline-offset:3px}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr))}
 .grid.three{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .fig small{display:block;color:var(--mute);font-size:13px;line-height:1.35;min-height:2.7em;margin-block:2px 6px}
-#curves small{min-height:4.05em}
+#curves small{min-height:4.05em}#compare small{min-height:2.7em}
 svg{display:block;width:100%;overflow:visible;touch-action:pan-y}svg text{font:12.5px Geist,system-ui,sans-serif;fill:var(--mute)}
 table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,td{text-align:start;vertical-align:top;padding:9px 16px 9px 0;border-top:1px solid var(--grid)}th{font-weight:500}thead th{border:0;color:var(--mute)}td.n{font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}details{margin-top:14px}summary{cursor:pointer;padding-block:11px;font-weight:500}
@@ -43,41 +43,43 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 
 <section class="band">
 <h1>Residual RL lifts pi0.5 to 98–&#8288;100% on five of six LIBERO tasks</h1>
-<p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. The sixth task is at 78%. Ten tasks are planned, with one seed each. None of the runs has finished, so these are early numbers.</p>
+<p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. The sixth task is at 78%. Sixteen tasks are planned, with one seed each. None of the runs has finished, so these are early numbers.</p>
 <div class="panel">
 <div class="key"><span><i class="tick"></i>pi0.5 alone</span><span style="--c:var(--ours)"><i class="dot"></i>With residual, latest evaluation</span><span style="--c:var(--ours)"><i class="ci"></i>95% interval</span></div>
 <div id="hero"></div>
 </div>
-<p class="note" style="margin-top:12px">Success rate on each task's fixed test scenes, 50 episodes per number. A finished run switches to its final test, 200 episodes each for the residual and pi0.5. Updated <span id="when"></span>.</p>
+<p class="note" style="margin-top:12px">Success rate on each task's fixed test scenes, 50 episodes per number. Tasks appear here once they have training results. A finished run switches to its final test, 200 episodes each for the residual and pi0.5. Updated <span id="when"></span>.</p>
 </section>
 
 <section class="band">
-<h2>Five tasks pass 90% within 20,000 training steps, the sixth collapses first</h2>
-<p>Each panel is one <code>libero_90</code> task. The line is success over the last 100 training episodes (fewer at the start), which is what PLD reports, so the two lines can be read against each other on the tasks both used. The dots are separate tests on the fixed scenes.</p>
-<p>Task 64 fell from 38% to 0% in the first 20,000 steps, then climbed to 86% at 70,000 and 78% at 100,000. The human demos are the likely cause of the drop. They stack the bowls on the table and carry both to the tray, while pi0.5 takes one bowl to the tray and then fetches the other. At 20,000 steps the arm usually grabbed the bowl the demos start with, and pi0.5 then carried it straight to the tray. In the clips checked at 100,000 steps it is back to pi0.5's own order. A run without the demos is queued to test this.</p>
-<p>The cluster interrupted the runs on tasks 2, 29, 70 and 38, which are waiting for GPUs. Runs could not resume at first, so restarts began from zero. The longest attempt is shown, with other attempts as faint lines.</p>
-<div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span style="--c:var(--ours);"><i style="opacity:.35"></i>Ours, other attempts</span><span id="nodemo" style="--c:var(--ink)" hidden><i></i>Ours without demos</span><span><i class="dash"></i>pi0.5 alone</span><span style="--c:var(--pld)"><i></i>PLD on the same task (published)</span></div>
-<div class="grid" id="curves"></div>
-</section>
-
-<section class="band">
-<h2>Published results for reference</h2>
-<p>Our runs next to PLD (NVIDIA) and DSRL (Berkeley), on the same axes. These are not head-to-head results: the starting policies, tasks and extra data all differ, as listed below.</p>
-<div class="grid three" id="papers"></div>
+<h2>Same tasks as PLD and DSRL</h2>
+<p>These are the nine <code>libero_90</code> tasks with published curves. Each panel shows our run and theirs on the same axes. Task 2 has results so far. The others are queued or planned.</p>
+<p>DSRL (Berkeley) trained from openpi's public pi0 checkpoint on task 57. Our two runs there start from the same checkpoint and also execute 20 actions per prediction. One uses human demos and the other, like DSRL, uses none. PLD (NVIDIA) also starts from pi0 but does not say which checkpoint. We are measuring the public pi0 on its tasks to pick the closest starting policy for tasks 1, 21, 34, 46 and 47.</p>
+<div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span class="nodemo" style="--c:var(--ink)" hidden><i></i>Ours without demos</span><span><i class="dash"></i>Our starting policy alone</span><span style="--c:var(--pld)"><i></i>PLD</span><span style="--c:var(--dsrl)"><i></i>DSRL</span><span style="--c:var(--other)"><i></i>ResiP and V-GPS, run by DSRL's authors</span></div>
+<div class="grid three" id="compare"></div>
 <div class="panel" style="margin-top:14px"><table class="stack"><thead><tr><th></th><th>Ours</th><th>PLD</th><th>DSRL</th></tr></thead><tbody>
-<tr><th>Starting policy</th><td>pi0.5, not trained on these tasks</td><td>pi0; the paper does not say whether it was trained on these tasks</td><td>pi0, not trained on this task</td></tr>
+<tr><th>Starting policy</th><td>pi0.5, or DSRL's pi0 on task 57. Neither was trained on these tasks</td><td>pi0; the paper does not say whether it was trained on these tasks</td><td>pi0, not trained on this task</td></tr>
 <tr><th>What RL learns</th><td>A correction added to each action</td><td>A correction added to each action</td><td>The input noise that steers pi0</td></tr>
-<tr><th>Extra data</th><td>50 human demos per task</td><td>50 successful episodes from its starting policy, per task</td><td>None described</td></tr>
-<tr><th>Tasks</th><td>Ten <code>libero_90</code> tasks. pi0.5 gets 38–90% on nine and 2% on one</td><td>Eight <code>libero_90</code> tasks</td><td><code>libero_90/57</code>. pi0.5 already gets 98% there, so we have no run on it</td></tr>
+<tr><th>Extra data</th><td>50 human demos per task. One run each on tasks 57 and 64 uses none</td><td>50 successful episodes from its starting policy, per task</td><td>None described</td></tr>
+<tr><th>Tasks</th><td>Sixteen <code>libero_90</code> tasks, nine of them shared with PLD or DSRL</td><td>Eight <code>libero_90</code> tasks</td><td><code>libero_90/57</code>, where pi0.5 already gets 98%</td></tr>
 <tr><th>Seeds</th><td>1</td><td>3</td><td>3</td></tr>
 <tr><th>Plotted</th><td>Success over the last 100 training episodes</td><td>Success over the last 100 training episodes</td><td>Success rate as published</td></tr>
 </tbody></table></div>
-<p class="note" style="margin-top:12px">PLD's starting policy looks much stronger than pi0.5 on some of these tasks. Its curves begin at 51–86% on tasks 1, 17, 21 and 34, where pi0.5 gets 0–2%. Curves are read off the figures in the papers' arXiv sources: <a href="https://arxiv.org/abs/2511.00091">PLD, Figure 5</a> and <a href="https://arxiv.org/abs/2506.15799">DSRL, Figure 8</a>. ResiP and V-GPS are the baselines in DSRL's figure. Our steps include the 10,000 warm-up steps collected before training starts.</p>
+<p class="note" style="margin-top:12px">PLD's starting policy looks much stronger than pi0.5 on some of these tasks. Its curves begin at 51–86% on tasks 1, 17, 21 and 34, where pi0.5 gets 0–2%. Curves are read off the figures in the papers' arXiv sources: <a href="https://arxiv.org/abs/2511.00091">PLD, Figure 5</a> and <a href="https://arxiv.org/abs/2506.15799">DSRL, Figure 8</a>. PLD and DSRL average 3 seeds. Our steps include the 10,000 warm-up steps collected before training starts.</p>
+</section>
+
+<section class="band">
+<h2>Other tasks</h2>
+<p>The line is success over the last 100 training episodes (fewer at the start), as in PLD. The dots are separate tests on the fixed scenes.</p>
+<p>Task 64 fell from 38% to 0% in the first 20,000 steps, then climbed to 86% at 70,000 and 78% at 100,000. The human demos are the likely cause of the drop. They stack the bowls on the table and carry both to the tray, while pi0.5 takes one bowl to the tray and then fetches the other. At 20,000 steps the arm usually grabbed the bowl the demos start with, and pi0.5 then carried it straight to the tray. In the clips checked at 100,000 steps it is back to pi0.5's own order. A run without the demos is queued to test this.</p>
+<div class="key"><span style="--c:var(--ours)"><i></i>Ours, training episodes</span><span style="--c:var(--ours)"><i class="dot"></i>Ours, fixed test scenes</span><span style="--c:var(--ours);"><i style="opacity:.35"></i>Ours, other attempts</span><span class="nodemo" style="--c:var(--ink)" hidden><i></i>Ours without demos</span><span><i class="dash"></i>pi0.5 alone</span></div>
+<div class="grid" id="curves"></div>
+<p class="note" style="margin-top:12px">The cluster interrupted the runs on tasks 2, 29, 70 and 38, which are waiting for GPUs. Runs could not resume at first, so restarts began from zero. The longest attempt is shown, with other attempts as faint lines.</p>
 </section>
 
 <section class="band">
 <h2>pi0.5 solves some unseen tasks and fails most</h2>
-<p>pi0.5 alone on all 90 <code>libero_90</code> tasks, 20 episodes each. The checkpoint was trained on LIBERO's other four suites, where it averages 92–99%. Here it averages <span id="mean90"></span>. The ten tasks chosen for training are highlighted.</p>
+<p>pi0.5 alone on all 90 <code>libero_90</code> tasks, 20 episodes each. The checkpoint was trained on LIBERO's other four suites, where it averages 92–99%. Here it averages <span id="mean90"></span>. Tasks we train on from pi0.5 are highlighted.</p>
 <div class="panel"><svg id="sweep" height="210" role="img" aria-label="pi0.5 success on each libero_90 task, sorted"></svg></div>
 </section>
 
@@ -87,11 +89,11 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 <tr><th>Algorithm</th><td>Residual TD3 with a sparse success reward. Half of each batch comes from 50 human demos, half from online episodes</td></tr>
 <tr><th>Residual size</th><td>At most ±0.2 in normalized action units, per step</td></tr>
 <tr><th>Training length</th><td>200,000 steps after 10,000 warm-up steps; 4 updates per step; one environment</td></tr>
-<tr><th>pi0.5</th><td>Predicts from two cameras and runs 5 actions before predicting again, as in openpi's own LIBERO example</td></tr>
+<tr><th>Starting policy</th><td>Predicts from two cameras. pi0.5 runs 5 actions before predicting again, as in openpi's own LIBERO example. pi0 runs 20, as in DSRL</td></tr>
 <tr><th>Training scenes</th><td>New random object positions every episode. The 50 fixed test scenes are used only for evaluation</td></tr>
 <tr><th>Cost</th><td>One A40 GPU for about 24 hours per task, including pi0.5 inference</td></tr>
 </tbody></table></div>
-<details><summary>All evaluation numbers</summary><div class="scroll"><table id="nums"><thead><tr><th>Task</th><th>pi0.5 alone</th><th>Evaluations every 10,000 steps, starting at step 0 (successes of 50)</th></tr></thead><tbody></tbody></table></div></details>
+<details><summary>All evaluation numbers</summary><div class="scroll"><table id="nums"><thead><tr><th>Task</th><th>Starting policy alone</th><th>Evaluations every 10,000 steps, starting at step 0 (successes of 50)</th></tr></thead><tbody></tbody></table></div></details>
 <p class="note">Code and data: <a href="https://github.com/ankile/residual-offpolicy-rl/pull/1">pull request 1</a>. Live curves: <a href="https://wandb.ai/self-improving/libero-pi05-residual-td3">W&amp;B</a>.</p>
 </section>
 <div id="tip" hidden></div>
@@ -104,13 +106,13 @@ const ci=([s,n])=>{const z=1.96,p=s/n,d=1+z*z/n,c=(p+z*z/2/n)/d,h=z*Math.sqrt(p*
 const last=a=>a[a.length-1]
 $('#when').textContent=D.updated
 const status=t=>t.final?'Finished, 200-episode test':t.step?`Step ${k(t.step)} of ${k(D.total)}${t.running?'':t.other_attempts.some(a=>a.running)?', then restarted':', then interrupted'}`:t.warming_up?'Collecting warm-up data':'Not started'
-$('#hero').innerHTML=D.tasks.map(t=>{
+$('#hero').innerHTML=D.tasks.filter(t=>t.evals.length>1||t.final).map(t=>{
   const b=rate(t.final?t.final.base:t.base),e=t.final?t.final.residual:t.evals.length>1?last(t.evals).slice(1):null
   let m='',v=`<span>${pct(b)}</span>`
   if(e){const r=rate(e),c=ci(e);v=`<span>${pct(b)} →</span> ${pct(r)}`
     m=`<div class="ci" style="left:${c[0]*100}%;width:${(c[1]-c[0])*100}%"></div><div class="move" style="left:${Math.min(b,r)*100}%;width:${Math.abs(r-b)*100}%"></div>`+`<div class="tick" style="left:${b*100}%"></div><div class="dot" style="left:${r*100}%"></div>`
   }else m=`<div class="tick" style="left:${b*100}%"></div>`
-  return `<div class="row"><div><b>${esc(t.language[0].toUpperCase()+t.language.slice(1))}</b><small>Task ${t.index} · ${status(t)}</small></div><div class="track">${m}</div><div class="val">${v}</div></div>`}).join('')
+  return `<div class="row"><div><b>${esc(t.language[0].toUpperCase()+t.language.slice(1))}</b><small>Task ${t.index}${t.model=='pi0'?', from pi0':''} · ${status(t)}</small></div><div class="track">${m}</div><div class="val">${v}</div></div>`}).join('')
   +`<div class="row scale"><div></div><div class="track">${[0,25,50,75,100].map(x=>`<span style="left:${x}%">${x}%</span>`).join('')}</div><div></div></div>`
 
 const tip=$('#tip'),hide=()=>{tip.hidden=true}
@@ -143,22 +145,21 @@ const chart=(svg,series,base,baseName,xmax=250000)=>{
 const figure=(host,title,sub,series,base,baseName='pi0.5 alone')=>{const f=document.createElement('div');f.className='panel fig';const h=document.createElement('h3'),n=document.createElement('small'),v=document.createElementNS('http://www.w3.org/2000/svg','svg')
   h.textContent=title;n.textContent=sub;v.setAttribute('height',190);v.setAttribute('role','img');v.setAttribute('aria-label',title+': success against environment steps');f.append(h,n,v);host.append(f);chart(v,series,base,baseName)}
 
-for(const t of D.tasks){const s=[],pld=P.PLD.curves[t.index]
-  if(pld)s.push({name:'PLD',color:'var(--pld)',pts:pld})
+const published=t=>[...(t.index==P.DSRL.task?[{name:'V-GPS',color:'var(--other)',w:1.25,pts:P.DSRL.curves['V-GPS']},{name:'ResiP',color:'var(--other)',w:1.25,pts:P.DSRL.curves.ResiP},{name:'DSRL',color:'var(--dsrl)',pts:P.DSRL.curves.DSRL}]:[]),...(P.PLD.curves[t.index]?[{name:'PLD',color:'var(--pld)',pts:P.PLD.curves[t.index]}]:[])]
+const tests=r=>r.evals.map(e=>[e[0],e[1]/e[2]])
+const draw=(host,t)=>{const s=published(t),both=s.length>0
   for(const a of t.other_attempts)if(a.rolling.length)s.push({name:'Ours, other attempt',color:'var(--ours)',op:.35,pts:a.rolling})
   if(t.rolling.length)s.push({name:'Ours, training episodes',color:'var(--ours)',pts:t.rolling})
-  if(t.evals.length)s.push({name:'Ours, fixed test scenes',color:'var(--ours)',dots:1,pts:t.evals.map(e=>[e[0],e[1]/e[2]])})
-  if(t.no_demos?.evals.length){$('#nodemo').hidden=false
-    s.push({name:'Without demos, training episodes',color:'var(--ink)',pts:t.no_demos.rolling},{name:'Without demos, fixed test scenes',color:'var(--ink)',dots:1,pts:t.no_demos.evals.map(e=>[e[0],e[1]/e[2]])})}
-  figure($('#curves'),`Task ${t.index}`,t.language[0].toUpperCase()+t.language.slice(1)+(t.evals.length?'':t.warming_up?' (warming up)':' (not started)'),s,rate(t.base))}
+  if(t.evals.length)s.push({name:'Ours, fixed test scenes',color:'var(--ours)',dots:1,pts:tests(t)})
+  if(t.no_demos?.evals.length){for(const x of document.querySelectorAll('.nodemo'))x.hidden=false
+    s.push({name:'Without demos, training episodes',color:'var(--ink)',pts:t.no_demos.rolling},{name:'Without demos, fixed test scenes',color:'var(--ink)',dots:1,pts:tests(t.no_demos)})}
+  const state=t.evals.length||t.no_demos?.evals.length?'':t.warming_up?' (warming up)':' (our run has not started)'
+  figure(host,`Task ${t.index}`+(both?`, ours from ${t.model}`:''),t.language[0].toUpperCase()+t.language.slice(1)+state,s,t.base&&rate(t.base),t.model+' alone')}
+const known=t=>published(t).length>0
+for(const t of D.tasks.filter(known).sort((a,b)=>(b.index==P.DSRL.task)-(a.index==P.DSRL.task)||a.index-b.index))draw($('#compare'),t)
+for(const t of D.tasks.filter(t=>!known(t)))draw($('#curves'),t)
 
-const run=D.tasks.filter(t=>t.rolling.length)
-figure($('#papers'),`Ours: residual on pi0.5, ${run.length} tasks`,'One line per task',run.map(t=>({name:'Task '+t.index,color:'var(--ours)',op:.75,pts:t.rolling})))
-figure($('#papers'),'PLD: residual on pi0, 8 tasks','One line per task, average of 3 seeds',Object.entries(P.PLD.curves).map(([i,c])=>({name:'Task '+i,color:'var(--pld)',op:.75,pts:c})))
-figure($('#papers'),'DSRL: noise steering on pi0, 1 task','Task 57, average of 3 seeds. Dashed line: pi0 alone',[
-  {name:'V-GPS',color:'var(--other)',w:1.25,pts:P.DSRL.curves['V-GPS']},{name:'ResiP',color:'var(--other)',w:1.25,pts:P.DSRL.curves.ResiP},{name:'DSRL',color:'var(--dsrl)',w:2.5,pts:P.DSRL.curves.DSRL,label:[95000,.68]}],P.DSRL.base,'pi0 alone')
-
-const sw=D.sweep.filter(d=>d.task.startsWith('libero_90/')).sort((a,b)=>b.success_rate-a.success_rate),chosen=new Set(D.tasks.map(t=>'libero_90/'+t.index))
+const sw=D.sweep.filter(d=>d.task.startsWith('libero_90/')).sort((a,b)=>b.success_rate-a.success_rate),chosen=new Set(D.tasks.filter(t=>t.model=='pi0.5').map(t=>'libero_90/'+t.index))
 $('#mean90').textContent=pct(sw.reduce((a,d)=>a+d.success_rate,0)/sw.length)
 {const g=$('#sweep'),H=210,L=36,T=8,B=26
  const draw=()=>{const W=g.clientWidth;if(!W)return;const w=(W-L)/sw.length,Y=v=>T+(H-T-B)*(1-v);let s=''
@@ -167,7 +168,7 @@ $('#mean90').textContent=pct(sw.reduce((a,d)=>a+d.success_rate,0)/sw.length)
   s+=`<text x="${W}" y="${H-4}" text-anchor="end">90 tasks, best to worst</text>`;g.innerHTML=s}
  g.onpointermove=e=>{const d=sw[e.target.dataset.i];d?show(e,[[pct(d.success_rate),`Task ${d.task.split('/')[1]}${chosen.has(d.task)?', chosen':''}`],['',d.language]]):hide()};g.onpointerleave=hide
  const ro=new ResizeObserver(draw);ro.observe(g)}
-$('#nums tbody').innerHTML=D.tasks.map(t=>`<tr><td>${t.index}</td><td class="n">${t.base[0]} of ${t.base[1]}</td><td class="n">${t.evals.map(e=>e[1]).join(', ')||'–'}${t.final?`. Final test: residual ${t.final.residual.join(' of ')}, pi0.5 ${t.final.base.join(' of ')}`:''}${t.no_demos?`. Without demos: ${t.no_demos.evals.map(e=>e[1]).join(', ')}`:''}</td></tr>`).join('')
+$('#nums tbody').innerHTML=D.tasks.map(t=>`<tr><td>${t.index}${t.model=='pi0'?' (pi0)':''}</td><td class="n">${t.base?t.base.join(' of '):'–'}</td><td class="n">${t.evals.map(e=>e[1]).join(', ')||'–'}${t.final?`. Final test: residual ${t.final.residual.join(' of ')}, starting policy ${t.final.base.join(' of ')}`:''}${t.no_demos?`. Without demos: ${t.no_demos.evals.map(e=>e[1]).join(', ')}`:''}</td></tr>`).join('')
 }
 </script>
 <script>for(const c of document.querySelectorAll('.stack td')){let i=0,p=c;while(p=p.previousElementSibling)i++;c.dataset.l=c.closest('table').rows[0].cells[i].textContent}</script>

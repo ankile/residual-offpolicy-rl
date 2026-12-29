@@ -4,8 +4,10 @@
 
 """Build docs/libero_pi05/index.html from the training runs: python -m resfit.libero.scripts.build_report --root <dir>
 
-<dir> holds what the SLURM jobs write: logs/resfit-l90-<task>-<job>.out, runs/libero_90_<task>-seed1/final_eval.json,
-sweep/*.json (20 episodes per task) and base50/*.json (50 episodes per task). Training rollouts come from W&B.
+<dir> holds what the SLURM jobs write, where <run> is a task index, plus "-pi0" when training started from pi0:
+logs/resfit-l90-<run>-<job>.out, runs/libero_90_<run>-seed1/final_eval.json (runs/libero_90_<run>-nodemo-seed1 without
+demos), sweep/*.json (pi0.5, 20 episodes per task), base50/*.json (pi0.5, 50 episodes) and base50_pi0_replan20/*.json
+(pi0 as DSRL runs it, 50 episodes). Training rollouts come from W&B.
 """
 
 import argparse
@@ -24,9 +26,9 @@ WINDOW = 100  # training episodes per rolling success rate, as in PLD
 MIN_EPISODES = 20  # the first windows are shorter
 
 
-def started(root: Path, index: int) -> bool:
+def started(root: Path, run_name: str) -> bool:
     """Whether the task's newest job got past loading. Simulators also print tracebacks on exit, so check for training."""
-    logs = sorted((root / "logs").glob(f"resfit-l90-{index}-*.out"), key=lambda p: int(p.stem.split("-")[-1]))
+    logs = sorted((root / "logs").glob(f"resfit-l90-{run_name}-[0-9]*.out"), key=lambda p: int(p.stem.split("-")[-1]))
     return bool(logs) and "Warm-up" in logs[-1].read_text(errors="replace")
 
 
@@ -59,10 +61,29 @@ def rolling_success(run) -> list:
     return list(points.values())
 
 
+def read_final(path: Path) -> dict | None:
+    """[successes, episodes] of pi0.5 or pi0 alone and with the residual, once the run's final test is done."""
+    if not path.exists():
+        return None
+    d = json.loads(path.read_text())
+    return {k: [round(d[k]["success_rate"] * d["num_episodes"]), d["num_episodes"]] for k in ("base", "residual")}
+
+
+def read_base(root: Path, index: int, model: str) -> list | None:
+    """[successes, episodes] of the starting policy alone, from the largest measurement there is."""
+    for directory in {"pi05_libero": ("base50", "sweep"), "pi0_libero": ("base50_pi0_replan20",)}[model]:
+        path = root / directory / f"libero_90_{index}.json"
+        if path.exists():
+            d = json.loads(path.read_text())
+            return [round(d["success_rate"] * d["num_episodes"]), d["num_episodes"]]
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--tasks", type=int, nargs="+", required=True, help="libero_90 task indices, in display order")
+    parser.add_argument("--pi0-tasks", type=int, nargs="*", default=[], help="tasks trained from pi0 instead of pi0.5")
     args = parser.parse_args()
 
     sweep = [json.loads(p.read_text()) for p in sorted((args.root / "sweep").glob("*.json"))]
@@ -73,27 +94,27 @@ def main() -> None:
         histories = list(pool.map(read_run, runs))
 
     tasks = []
-    for index in args.tasks:
+    for index, model in [(i, "pi05_libero") for i in args.tasks] + [(i, "pi0_libero") for i in args.pi0_tasks]:
         name = f"libero_90/{index}"
+        run_name = str(index) if model == "pi05_libero" else f"{index}-pi0"
         # Show the attempt that got furthest; the others are restarts after a preemption.
-        all_attempts = [h for run, h in zip(runs, histories, strict=True) if run.config["task"] == name]
+        all_attempts = [
+            h
+            for run, h in zip(runs, histories, strict=True)
+            if run.config["task"] == name and run.config["base_policy"]["pretrained_path"] == model
+        ]
         all_attempts.sort(key=lambda h: h["step"], reverse=True)
         attempts = [h for h in all_attempts if h["demos"]]
         task = {"index": index, "language": language[name], "evals": [], "rolling": [], "step": None, "final": None}
-        task |= attempts[0] if attempts else {"warming_up": started(args.root, index)}
+        task["model"] = {"pi05_libero": "pi0.5", "pi0_libero": "pi0"}[model]
+        task |= attempts[0] if attempts else {"warming_up": started(args.root, run_name)}
         task["other_attempts"] = attempts[1:]
         task["no_demos"] = next((h for h in all_attempts if not h["demos"]), None)
-        base = args.root / "base50" / f"libero_90_{index}.json"
-        if not base.exists():
-            base = args.root / "sweep" / f"libero_90_{index}.json"
-        base = json.loads(base.read_text())
-        task["base"] = [round(base["success_rate"] * base["num_episodes"]), base["num_episodes"]]
-        final = args.root / "runs" / f"libero_90_{index}-seed1" / "final_eval.json"
-        if final.exists():
-            d = json.loads(final.read_text())
-            task["final"] = {
-                k: [round(d[k]["success_rate"] * d["num_episodes"]), d["num_episodes"]] for k in ("base", "residual")
-            }
+        if task["no_demos"]:
+            path = args.root / "runs" / f"libero_90_{run_name}-nodemo-seed1" / "final_eval.json"
+            task["no_demos"]["final"] = read_final(path)
+        task["base"] = read_base(args.root, index, model)
+        task["final"] = read_final(args.root / "runs" / f"libero_90_{run_name}-seed1" / "final_eval.json")
         tasks.append(task)
 
     data = {
@@ -110,7 +131,7 @@ def main() -> None:
     for t in tasks:
         others = [(a["step"], [e[1] for e in a["evals"]]) for a in t["other_attempts"]]
         evals = [e[1] for e in t["evals"]]
-        print(t["index"], "base", t["base"], "step", t["step"], "evals", evals, "final", t["final"], "other", others)
+        print(t["index"], t["model"], t["base"], "step", t["step"], "evals", evals, "final", t["final"], "other", others)
         if t["no_demos"]:
             print("  without demos: step", t["no_demos"]["step"], "evals", [e[1] for e in t["no_demos"]["evals"]])
 
