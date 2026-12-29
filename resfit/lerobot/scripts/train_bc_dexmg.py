@@ -64,7 +64,7 @@ from resfit.lerobot.dataset.fast_dataset import (
 )
 from resfit.lerobot.policies.factory import make_policy, make_policy_config
 from resfit.lerobot.policies.pretrained import PreTrainedPolicy
-from resfit.lerobot.utils.load_policy import load_checkpoint, save_checkpoint
+from resfit.lerobot.utils.load_policy import load_checkpoint, save_checkpoint, wandb_artifact_exists
 
 # Set multiprocessing start method for CUDA compatibility
 # This must be done before any other multiprocessing operations
@@ -754,13 +754,29 @@ def main(cfg: argparse.Namespace):
 
         # Bring back the best checkpoint so far, so that only a better one replaces it
         best_artifact = f"{project_path}/run_{cfg.resume_run_id}_best:latest"
-        if api.artifact_exists(best_artifact):
+        if wandb_artifact_exists(best_artifact):
             best_dir = Path(api.artifact(best_artifact).download(root=str(run_cache_dir / "best")))
-            best_success_rate = torch.load(best_dir / "trainer_state.pt", map_location="cpu")["success_rate"]
-        logger.info(f"Resumed at step {start_step}, best success-rate so far: {best_success_rate * 100:.1f}%")
+            best_state = torch.load(best_dir / "trainer_state.pt", map_location="cpu")
+            if "success_rate" in best_state:
+                best_success_rate = best_state["success_rate"]
+            else:  # Older checkpoints do not store it
+                history = api.run(f"{project_path}/{cfg.resume_run_id}").scan_history(keys=["eval/success_rate"])
+                best_success_rate = max(row["eval/success_rate"] for row in history)
     elif cfg.resume_ckpt is not None:
         logger.info(colored(f"Resuming from local checkpoint {cfg.resume_ckpt}", "cyan"))
         start_step = load_checkpoint(Path(cfg.resume_ckpt), policy, optimizer)
+
+        # The best checkpoint of that run is next to the one we resume from
+        prior_best = Path(cfg.resume_ckpt).resolve().parent / "best"
+        if prior_best.is_dir():
+            best_state = torch.load(prior_best / "trainer_state.pt", map_location="cpu")
+            if "success_rate" in best_state:
+                shutil.copytree(prior_best, run_cache_dir / "best")
+                best_success_rate = best_state["success_rate"]
+            else:
+                logger.warning(f"{prior_best} has no success rate (older checkpoint), so the best one is chosen anew")
+    if cfg.resume_run_id is not None or cfg.resume_ckpt is not None:
+        logger.info(f"Resumed at step {start_step}, best success-rate so far: {best_success_rate * 100:.1f}%")
 
     # ---------------------------------------------------------------------
     # Training loop
@@ -899,8 +915,10 @@ def main(cfg: argparse.Namespace):
                     step=step,
                 )
 
+        step += 1  # From here on, the number of completed updates
+
         # Checkpointing ----------------------------------------------
-        if (step % cfg.save_freq == 0 and step != start_step) or step + 1 == cfg.steps:
+        if step % cfg.save_freq == 0 or step == cfg.steps:
             # 1) Save model-only weights (space-efficient, keeps history)
             #    └── policy_step_<n>
             model_dir = output_dir / f"policy_step_{step}"
@@ -932,8 +950,6 @@ def main(cfg: argparse.Namespace):
                 art_latest.add_dir(str(latest_dir))
                 wandb.log_artifact(art_latest, aliases=["latest"])
 
-        step += 1
-
         # ------------------------------------------------------------------
         # Rollout evaluation -----------------------------------------------
         # ------------------------------------------------------------------
@@ -941,7 +957,6 @@ def main(cfg: argparse.Namespace):
             cfg.rollout_freq is not None
             and cfg.eval_env is not None
             and step % cfg.rollout_freq == 0
-            and step != start_step
         ):
             rollout_t0 = time.perf_counter()
 

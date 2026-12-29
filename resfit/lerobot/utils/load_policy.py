@@ -18,6 +18,17 @@ from resfit.lerobot.policies.diffusion.modeling_diffusion import DiffusionPolicy
 logger = logging.getLogger(__name__)
 
 
+def wandb_artifact_exists(name: str) -> bool:
+    """Like `wandb.Api().artifact_exists`, which also returns False when W&B cannot be reached."""
+    try:
+        wandb.Api().artifact(name)
+    except wandb.errors.CommError as e:
+        if type(e.exc) is not ValueError:  # W&B raises a plain ValueError for "not found"
+            raise
+        return False
+    return True
+
+
 def download_policy_from_wandb(
     run_id: str,
     *,
@@ -126,7 +137,7 @@ def save_checkpoint(ckpt_dir: Path, step: int, policy, optimizer, success_rate: 
 
 
 def load_checkpoint(ckpt_dir: Path, policy, optimizer):
-    """Load a checkpoint into *policy* and *optimizer* in place and return its step."""
+    """Load a checkpoint into *policy* and *optimizer* in place and return its number of completed updates."""
     state = torch.load(ckpt_dir / "trainer_state.pt", map_location="cpu")
     # Keep the policy object: the optimizer updates its parameters, not those of a newly built policy
     load_model(policy, ckpt_dir / "policy" / "model.safetensors")
