@@ -79,6 +79,7 @@ def make_env(
     action_scaler: ActionScaler,
     state_standardizer: StateStandardizer,
     device: str,
+    seed: int | None = None,
 ) -> BasePolicyVecEnvWrapper:
     if is_libero(cfg):
         from resfit.libero.environments.libero import create_vectorized_env
@@ -87,7 +88,7 @@ def make_env(
         vec_env = create_vectorized_env(
             cfg.task,
             num_envs,
-            seed=LIBERO_EVAL_SEED if evaluation else cfg.seed,
+            seed=LIBERO_EVAL_SEED if evaluation else seed,
             num_eval_episodes=cfg.eval_num_episodes if evaluation else None,
             device=device,
             debug=cfg.debug,

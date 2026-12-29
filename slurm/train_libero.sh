@@ -5,7 +5,8 @@
 #   sbatch --gres=gpu:a40:1 --output=<dir>/%x-%j.out slurm/with_openpi_server.sh \
 #       bash slurm/train_libero.sh {port} <run dir> libero_90/0 seed=1 [more config overrides]
 #
-# HF_LEROBOT_HOME (converted demonstrations) must be set. A requeued job starts over.
+# HF_LEROBOT_HOME (converted demonstrations) must be set. A preempted job continues from its last evaluation when Slurm
+# requeues it.
 set -euo pipefail
 
 port=$1 run_dir=$2 task=$3
@@ -31,8 +32,10 @@ mkdir -p "$run_dir" "$HF_LEROBOT_HOME/local"
 ) 9> "$HF_LEROBOT_HOME/local/${task//\//_}.lock"
 
 python -m resfit.rl_finetuning.scripts.train_residual_td3 --config-name=residual_td3_libero_config \
-  "task=$task" "base_policy.port=$port" "hydra.run.dir=$run_dir/hydra" "$@"
+  "task=$task" "base_policy.port=$port" "hydra.run.dir=$run_dir/hydra" \
+  "state_dir=$run_dir/state" "$@"
 
 checkpoint=$(ls -t "$run_dir"/run_*/models/latest.pt | head -1)
 python -m resfit.libero.scripts.evaluate_residual --checkpoint "$checkpoint" --port "$port" \
   --output "$run_dir/final_eval.json"
+rm -r "$run_dir/state"  # about 17 GB

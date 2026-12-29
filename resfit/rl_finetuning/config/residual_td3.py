@@ -135,6 +135,10 @@ class ResidualTD3DexmgConfig(RLPDDexmgConfig):
     # Keep the best and latest residual agents in the run directory (<CACHE_DIR>/run_*/models)
     save_checkpoints: bool = False
 
+    # Save the full training state here at every evaluation, and continue from it if it is already there. Use one
+    # directory per run. It grows to the size of the online replay buffer.
+    state_dir: str | None = None
+
 
 @dataclass
 class ResidualTD3CanConfig(ResidualTD3DexmgConfig):

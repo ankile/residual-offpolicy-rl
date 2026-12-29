@@ -55,6 +55,7 @@ from resfit.rl_finetuning.utils.hugging_face import (
 )
 from resfit.rl_finetuning.utils.rb_transforms import MultiStepTransform
 from resfit.rl_finetuning.utils.setup import load_base_policy, make_env, make_normalizers
+from resfit.rl_finetuning.utils.training_state import TrainingState
 
 
 # -----------------------------------------------------------------------------
@@ -230,19 +231,25 @@ def main(cfg: ResidualTD3DexmgConfig):
     if cfg.seed is None:
         cfg.seed = random.randint(0, 2**32 - 1)
 
+    # Continue a preempted run if it left its state behind
+    training_state = TrainingState(cfg.state_dir) if cfg.state_dir is not None else None
+    resumed = training_state.data if training_state is not None else None
+    # A resumed run must not replay the scenes and noise it already saw
+    seed = cfg.seed if resumed is None else cfg.seed + resumed["global_step"] + 1
+
     # Comprehensive seeding for reproducibility
-    random.seed(cfg.seed)
-    np.random.seed(cfg.seed)
-    torch.manual_seed(cfg.seed)
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
 
     # CUDA seeding for multi-GPU reproducibility
     if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(cfg.seed)
+        torch.cuda.manual_seed_all(seed)
 
     # Set deterministic behavior
     torch.backends.cudnn.deterministic = cfg.torch_deterministic
 
-    print(f"Set random seed to {cfg.seed}")
+    print(f"Set random seed to {seed}")
 
     # ---------------------------------------------------------------------
     # Environment setup ----------------------------------------------------
@@ -256,6 +263,7 @@ def main(cfg: ResidualTD3DexmgConfig):
         action_scaler=action_scaler,
         state_standardizer=state_standardizer,
         device=device_str,
+        seed=seed,
     )
     cfg.eval_num_envs = min(cfg.eval_num_envs, cfg.eval_num_episodes)
     num_cpus_available = os.cpu_count() - 1 if os.cpu_count() is not None else 1
@@ -273,7 +281,7 @@ def main(cfg: ResidualTD3DexmgConfig):
 
     # Seed environments explicitly for reproducibility
     if hasattr(env, "seed"):
-        env.seed(cfg.seed)
+        env.seed(seed)
     if hasattr(eval_env, "seed"):
         eval_env.seed(cfg.seed + 1)  # Use different seed for eval env to avoid correlation
 
@@ -396,7 +404,12 @@ def main(cfg: ResidualTD3DexmgConfig):
         online_cache_dir = dl_dir
 
     loaded_online_from_cache = False
-    if online_cache_dir.exists():
+    if resumed is not None:
+        assert cfg.algo.sampling_strategy == "uniform", "the saved state does not include replay priorities"
+        training_state.load_buffer(online_rb)
+        loaded_online_from_cache = True
+        print(f"Resuming at step {resumed['global_step']} with {len(online_rb)} online transitions")
+    elif online_cache_dir.exists():
         print(f"{online_cache_dir} found on disk. Attempting to load...")
         online_rb.sampler._empty()
         optimized_replay_buffer_loads(online_rb, online_cache_dir)
@@ -775,6 +788,10 @@ def main(cfg: ResidualTD3DexmgConfig):
     print("Launching run with the following config:")
     pprint.pprint(_wandb_config)
 
+    if resumed is not None:
+        run_name = resumed["counters"]["run_name"]
+        cfg.wandb.continue_run_id = resumed["counters"]["wandb_run_id"]
+
     wandb.init(
         id=cfg.wandb.continue_run_id,
         resume=None if cfg.wandb.continue_run_id is None else "allow",
@@ -793,6 +810,8 @@ def main(cfg: ResidualTD3DexmgConfig):
     # Create a timestamped folder in CACHE_DIR for all outputs
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     run_cache_dir = _CACHE_ROOT / f"run_{timestamp}_{run_name}"
+    if resumed is not None:
+        run_cache_dir = Path(resumed["counters"]["run_cache_dir"])
 
     # Create subdirectories for models and outputs
     model_save_dir = run_cache_dir / "models"
@@ -806,6 +825,15 @@ def main(cfg: ResidualTD3DexmgConfig):
     best_eval_success_rate = 0.0
     training_cum_time = 0.0
     episode_count = 0
+
+    if resumed is not None:
+        training_state.load_agent(agent)
+        # The state was saved after this step's evaluation
+        global_step = resumed["global_step"] + cfg.num_envs
+        best_eval_success_rate = resumed["counters"]["best_eval_success_rate"]
+        training_cum_time = resumed["counters"]["training_cum_time"]
+        episode_count = resumed["counters"]["episode_count"]
+        actor_updates = resumed["counters"]["actor_updates"]
 
     train_start_time = time.time()
 
@@ -870,7 +898,7 @@ def main(cfg: ResidualTD3DexmgConfig):
     # ------------------------------------------------------------------
     # Critic warmup phase ----------------------------------------------
     # ------------------------------------------------------------------
-    if cfg.algo.critic_warmup_steps > 0:
+    if cfg.algo.critic_warmup_steps > 0 and resumed is None:
         print(f"Critic warmup: running {cfg.algo.critic_warmup_steps} critic-only updates...")
         _run_critic_warmup(
             agent=agent,
@@ -966,6 +994,19 @@ def main(cfg: ResidualTD3DexmgConfig):
                         save_checkpoint(agent, model_save_dir / "best.pt", global_step, cfg, current_success_rate)
                 if cfg.save_checkpoints:
                     save_checkpoint(agent, model_save_dir / "latest.pt", global_step, cfg, current_success_rate)
+                if training_state is not None:
+                    training_state.save(
+                        agent,
+                        online_rb,
+                        global_step,
+                        best_eval_success_rate=best_eval_success_rate,
+                        training_cum_time=training_cum_time,
+                        episode_count=episode_count,
+                        actor_updates=actor_updates,
+                        run_name=run_name,
+                        run_cache_dir=str(run_cache_dir),
+                        wandb_run_id=wandb.run.id,
+                    )
 
         global_step += cfg.num_envs
 
