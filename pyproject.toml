@@ -62,7 +62,7 @@ dependencies = [
     "serial",
 
     # Git-sourced dependencies
-    "lerobot[dataset]>=0.7.1",
+    "lerobot[dataset]>=0.7.1,<0.8",
     "robosuite",
     "dexmimicgen",
     "mimicgen",

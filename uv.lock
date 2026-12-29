@@ -2669,7 +2669,7 @@ requires-dist = [
     { name = "imageio-ffmpeg" },
     { name = "ipdb" },
     { name = "jsonlines" },
-    { name = "lerobot", extras = ["dataset"], specifier = ">=0.7.1" },
+    { name = "lerobot", extras = ["dataset"], specifier = ">=0.7.1,<0.8" },
     { name = "llvmlite", specifier = ">=0.44" },
     { name = "matplotlib" },
     { name = "mimicgen", editable = "third_party/mimicgen" },
