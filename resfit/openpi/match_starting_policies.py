@@ -19,11 +19,11 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from queue import Queue
 
 REPO = Path(__file__).parents[2]
 SAVE_INTERVAL = 50
@@ -83,16 +83,12 @@ def test_checkpoint(checkpoint: Path, tasks: list[int], episodes: int, out: Path
 
 def test_all(jobs: dict[int, list[int]], checkpoints: Path, episodes: int, out: Path, gpus: int) -> dict:
     """Test {step: tasks} on all GPUs. Returns {task: {step: success rate}}."""
-    free = Queue()
-    for gpu in range(gpus):
-        free.put(gpu)
 
     def run(step: int) -> None:
-        gpu = free.get()
+        gpu = int(threading.current_thread().name.split("_")[-1])  # one thread per GPU, named gpu_0, gpu_1, ...
         test_checkpoint(checkpoints / str(step), jobs[step], episodes, out / str(step), gpu)
-        free.put(gpu)
 
-    with ThreadPoolExecutor(gpus) as pool:
+    with ThreadPoolExecutor(gpus, thread_name_prefix="gpu") as pool:
         list(pool.map(run, sorted(jobs)))
     success = defaultdict(dict)
     for step, tasks in sorted(jobs.items()):
