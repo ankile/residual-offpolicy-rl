@@ -44,7 +44,7 @@ class BasePolicyConfig:
     wt_type: str = "best"       # Only used for W&B: "best", "latest", or step number
     wt_version: str = "latest"  # Only used for W&B artifact version
     # Only used for openpi: server address, and how many actions of each chunk to execute
-    host: str = "localhost"
+    host: str = "127.0.0.1"
     port: int = 8000
     replan_steps: int = 5
 

@@ -2,7 +2,7 @@
 
 # SPDX-License-Identifier: CC-BY-NC-4.0
 
-"""Build docs/libero_pi05/index.html from the training runs: python -m resfit.libero.scripts.build_report --root <dir>
+"""Build docs/libero_pi05/index.html from the training runs: python -m resfit.libero.scripts.build_report --root <dir> --cache <dir>
 
 <dir> holds what the SLURM jobs write, where <run> is a task index, plus "-pi0" when training started from pi0:
 logs/resfit-l90-<run>-<job>.out, runs/libero_90_<run>-seed1/final_eval.json (runs/libero_90_<run>-nodemo-seed1 without
@@ -49,6 +49,16 @@ def read_run(run) -> dict:
     }
 
 
+def read_cached(run, cache: Path) -> dict:
+    """`read_run`, kept on disk for runs that have stopped. A resumed run has a new heartbeat, so it is read again."""
+    path = cache / f"{run.id}-{run.heartbeatAt}.json"
+    if run.state == "running":
+        return read_run(run)
+    if not path.exists():
+        path.write_text(json.dumps(read_run(run)))
+    return json.loads(path.read_text())
+
+
 def rolling_success(run) -> list:
     """[environment step, success over the last WINDOW training episodes], thinned to one point per 2,000 steps."""
     keys = ["_step", "training/episode_return"]
@@ -85,14 +95,16 @@ def main() -> None:
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--tasks", type=int, nargs="+", required=True, help="libero_90 task indices, in display order")
     parser.add_argument("--pi0-tasks", type=int, nargs="*", default=[], help="tasks trained from pi0 instead of pi0.5")
+    parser.add_argument("--cache", type=Path, required=True, help="where to keep what was read of stopped W&B runs")
     args = parser.parse_args()
+    args.cache.mkdir(parents=True, exist_ok=True)
 
     sweep = [json.loads(p.read_text()) for p in sorted((args.root / "sweep").glob("*.json"))]
     sweep = [{k: d[k] for k in ("task", "language", "success_rate", "num_episodes")} for d in sweep]
     language = {d["task"]: d["language"] for d in sweep}
     runs = list(wandb.Api().runs(WANDB_PROJECT, order="+created_at"))
     with ThreadPoolExecutor(8) as pool:
-        histories = list(pool.map(read_run, runs))
+        histories = list(pool.map(lambda run: read_cached(run, args.cache), runs))
 
     tasks = []
     for index, model in [(i, "pi05_libero") for i in args.tasks] + [(i, "pi0_libero") for i in args.pi0_tasks]:

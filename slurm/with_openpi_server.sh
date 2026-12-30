@@ -68,7 +68,8 @@ PY
     --config "$CONFIG" --checkpoint "$LOCAL/checkpoints/$CONFIG" --port "$port" --warmup-batch-sizes $WARMUP &
   server=$!  # global: the exit trap runs outside of main
   trap 'kill $server 2>/dev/null || true' EXIT
-  until curl -sf "localhost:$port/healthz" > /dev/null; do
+  # Not "localhost": that can mean IPv6 first, where a system service may hold the same port.
+  until curl -sf "127.0.0.1:$port/healthz" > /dev/null; do
     kill -0 "$server"  # exits if the server died
     sleep 2
   done

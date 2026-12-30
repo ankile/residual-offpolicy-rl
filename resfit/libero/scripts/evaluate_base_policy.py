@@ -65,7 +65,7 @@ def main() -> None:
     parser.add_argument("--num-envs", type=int, default=10)
     parser.add_argument("--replan-steps", type=int, default=5)
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--host", default="localhost")
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--debug", action="store_true", help="run the environments in this process")
     args = parser.parse_args()

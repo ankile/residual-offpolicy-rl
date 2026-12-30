@@ -6,7 +6,7 @@ Runs in openpi's own environment, from the root of this repo:
 
 openpi's `Policy.infer` handles a single observation. `BatchedPolicy` applies the same transforms per
 observation and the same `sample_actions` to the stacked batch, so that vectorized environments share one
-forward pass. The websocket server and client are openpi's own.
+forward pass. The websocket server and client are openpi's own, without the keepalive pings (see `PolicyClient`).
 """
 
 import dataclasses
@@ -16,10 +16,11 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import tyro
+import websockets.asyncio.server
 from openpi.models import model as _model
 from openpi.policies import libero_policy, policy_config
 from openpi.policies.policy import Policy
-from openpi.serving.websocket_policy_server import WebsocketPolicyServer
+from openpi.serving.websocket_policy_server import WebsocketPolicyServer, _health_check
 from openpi.training import config as train_config
 from openpi_client.base_policy import BasePolicy
 
@@ -49,6 +50,13 @@ class BatchedPolicy(BasePolicy):
         return {"actions": np.stack(outputs)}
 
 
+class PolicyServer(WebsocketPolicyServer):
+    async def run(self) -> None:
+        options = {"compression": None, "max_size": None, "ping_interval": None, "process_request": _health_check}
+        async with websockets.asyncio.server.serve(self._handler, self._host, self._port, **options) as server:
+            await server.serve_forever()
+
+
 @dataclasses.dataclass
 class Args:
     config: str = "pi05_libero"
@@ -70,7 +78,7 @@ def main(args: Args) -> None:
         logging.info("Compiled batch size %d", batch_size)
     metadata = {"config": args.config, "checkpoint": args.checkpoint}
     logging.info("Serving %s on port %d", args.checkpoint, args.port)
-    WebsocketPolicyServer(batched, port=args.port, metadata=metadata).serve_forever()
+    PolicyServer(batched, port=args.port, metadata=metadata).serve_forever()
 
 
 if __name__ == "__main__":

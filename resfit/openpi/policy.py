@@ -6,7 +6,9 @@ from collections import deque
 
 import numpy as np
 import torch
+from openpi_client import msgpack_numpy
 from openpi_client.websocket_client_policy import WebsocketClientPolicy
+from websockets.sync.client import connect
 
 from resfit.libero.environments.libero import POLICY_IMAGE_KEYS
 
@@ -18,11 +20,20 @@ def _to_uint8_hwc(images: torch.Tensor) -> np.ndarray:
     return images.cpu().numpy()
 
 
+class PolicyClient(WebsocketClientPolicy):
+    """openpi's client without keepalive pings: they end the connection when either side stalls for 20 seconds, which
+    happens when a node is busy or a checkpoint is slow to write. A server that dies still closes the connection."""
+
+    def _wait_for_server(self):
+        connection = connect(self._uri, compression=None, max_size=None, ping_interval=None)
+        return connection, msgpack_numpy.unpackb(connection.recv())
+
+
 class OpenPIPolicy:
     """Action-chunking policy with one action queue per environment, like `ACTPolicy.select_action`."""
 
     def __init__(self, host: str, port: int, prompt: str, replan_steps: int):
-        self.client = WebsocketClientPolicy(host, port)
+        self.client = PolicyClient(host, port)
         self.prompt = prompt
         self.replan_steps = replan_steps
         self._queues: list[deque[np.ndarray]] = []
