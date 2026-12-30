@@ -1,6 +1,6 @@
 """Finetune openpi's public `pi0_libero` on the converted demos of a few LIBERO tasks, with openpi's own training loop.
 
-Runs in openpi's environment, on one GPU with 80 GB or more (see slurm/finetune_pi0_libero90.sh):
+Runs in openpi's environment, on one or more GPUs with 80 GB (see `resfit.openpi.match_starting_policies`):
 
     python -m resfit.openpi.finetune_libero --checkpoint <pi0_libero> --demos $HF_LEROBOT_HOME/local \
         --tasks libero_90/1 libero_90/2 --work-dir <local disk>
@@ -15,6 +15,8 @@ import io
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import jax
+import jax.numpy as jnp
 import numpy as np
 import openpi.shared.array_typing as at
 import openpi.training.checkpoints as checkpoints
@@ -90,7 +92,7 @@ class DemoDataset:
 
 
 def save_for_inference(manager, state, loader, step: int) -> None:
-    """openpi's `save_state` without the optimizer state, which takes three times the space of the policy."""
+    """openpi's `save_state` without the optimizer state, and in the half precision the policy is served in."""
     data_config = loader.data_config()
 
     def save_assets(directory) -> None:
@@ -98,6 +100,7 @@ def save_for_inference(manager, state, loader, step: int) -> None:
 
     with at.disable_typechecking():
         _, params = checkpoints._split_params(state)
+        params = jax.tree.map(lambda x: x.astype(jnp.bfloat16), params)
     manager.save(step, {"assets": save_assets, "params": {"params": params}})
 
 

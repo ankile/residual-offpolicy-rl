@@ -5,7 +5,7 @@
 """Build docs/libero_pi05/index.html from the training runs: python -m resfit.libero.scripts.build_report --root <dir> --cache <dir>
 
 <dir> holds what the SLURM jobs write, where <run> is a task index, plus "-pi0" when training started from the public
-pi0 or "-matched" when it started from pi0_libero90 (slurm/finetune_pi0_libero90.sh, which writes <dir>/pi0_libero90):
+pi0 or "-matched" when it started from a policy of `resfit.openpi.match_starting_policies` (<out> is <dir>/pi0_libero90):
 logs/resfit-l90-<run>-<job>.out, runs/libero_90_<run>-seed1/final_eval.json (runs/libero_90_<run>-nodemo-seed1 without
 demos), sweep/*.json (pi0.5, 20 episodes per task), base50/*.json (pi0.5, 50 episodes) and base50_pi0*/*.json (pi0, 50
 episodes; replan20 is DSRL's setting). Training rollouts come from W&B.
@@ -99,7 +99,7 @@ def main() -> None:
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--tasks", type=int, nargs="+", required=True, help="libero_90 task indices, in display order")
     parser.add_argument("--pi0-tasks", type=int, nargs="*", default=[], help="tasks trained from pi0 instead of pi0.5")
-    parser.add_argument("--matched-tasks", type=int, nargs="*", default=[], help="tasks trained from pi0_libero90")
+    parser.add_argument("--matched-tasks", type=int, nargs="*", default=[], help="tasks trained from pi0_libero90_step<n>")
     parser.add_argument("--cache", type=Path, required=True, help="where to keep what was read of stopped W&B runs")
     args = parser.parse_args()
     args.cache.mkdir(parents=True, exist_ok=True)
@@ -121,7 +121,7 @@ def main() -> None:
         all_attempts = [
             h
             for run, h in zip(runs, histories, strict=True)
-            if run.config["task"] == name and run.config["base_policy"]["pretrained_path"] == model
+            if run.config["task"] == name and run.config["base_policy"]["pretrained_path"].split("_step")[0] == model
         ]
         all_attempts.sort(key=lambda h: h["step"], reverse=True)
         attempts = [h for h in all_attempts if h["demos"]]
