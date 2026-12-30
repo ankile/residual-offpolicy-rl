@@ -144,16 +144,18 @@ class BasePolicyVecEnvWrapper:
         # Store the scaled action for replay buffer (already computed above)
         info["scaled_action"] = combined_naction
 
+        # Reset base policy queues for finished episodes before predicting the new episode's first base action
+        # (Gymnasium SAME_STEP autoreset already placed the new episode's initial obs in raw_obs)
+        done = terminated | truncated
+        if done.any():
+            reset_ids = torch.where(done)[0]
+            self.base_policy.reset(env_ids=reset_ids)
+
         # Get next base action from the base policy
         with torch.no_grad():
             base_action = self.base_policy.select_action(raw_obs)
 
         base_naction = self.action_scaler.scale(base_action)
-
-        # Handle policy reset for terminated environments
-        if terminated.any():
-            reset_ids = torch.where(terminated)[0]
-            self.base_policy.reset(env_ids=reset_ids)
 
         # Augment observations with base action and apply state standardization
         augmented_obs = self._augment_obs(raw_obs, base_naction)

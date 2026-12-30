@@ -432,6 +432,8 @@ def main(cfg: ResidualTD3DexmgConfig):
         "base_policy_pretrained_path": cfg.base_policy.pretrained_path,
         "base_policy_sha256": base_policy_sha256,
         "use_base_policy_for_warmup": cfg.algo.use_base_policy_for_warmup,
+        "action_scale": cfg.agent.actor.action_scale,
+        "seed": cfg.seed,
         # Include random action noise scale to prevent mixing data from different noise levels
         "random_action_noise_scale": cfg.algo.random_action_noise_scale,
         # Normalization parameters for consistency
@@ -656,6 +658,7 @@ def main(cfg: ResidualTD3DexmgConfig):
         "base_policy_pretrained_path": cfg.base_policy.pretrained_path,
         "base_policy_sha256": base_policy_sha256 if cfg.offline_data.use_base_policy_for_base_actions else None,
         "reset_base_policy_per_episode": bool(cfg.offline_data.use_base_policy_for_base_actions),
+        "action_scale": cfg.agent.actor.action_scale,
         "sampling_strategy": cfg.algo.sampling_strategy,
         "normalized_actions": True,
         "batch_size": offline_batch_size,
