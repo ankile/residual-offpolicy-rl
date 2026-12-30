@@ -45,10 +45,10 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;line-height:1.45}th,t
 <h1>Residual RL reaches 99–&#8288;100% on four of five finished LIBERO tasks</h1>
 <p>A small residual policy, trained with off-policy RL (ResFiT), corrects the actions of openpi's released <code>pi05_libero</code> checkpoint. pi0.5 itself stays frozen. In the final tests of 200 episodes, tasks 2, 29 and 60 reach 100%, task 38 reaches 99% and task 64 reaches 89%. pi0.5 alone gets 36–69% on them. The other tasks are still training. Every task has one seed.</p>
 <div class="panel">
-<div class="key"><span><i class="tick"></i>pi0.5 alone</span><span style="--c:var(--ours)"><i class="dot"></i>With residual, latest evaluation</span><span style="--c:var(--ours)"><i class="ci"></i>95% interval</span></div>
+<div class="key"><span><i class="tick"></i>Starting policy alone</span><span style="--c:var(--ours)"><i class="dot"></i>With residual, latest evaluation</span><span style="--c:var(--ours)"><i class="ci"></i>95% interval</span></div>
 <div id="hero"></div>
 </div>
-<p class="note" style="margin-top:12px">Success rate on each task's fixed test scenes, 50 episodes per number. Tasks appear here once they have training results. A finished run switches to its final test, 200 episodes each for the residual and pi0.5. Updated <span id="when"></span>.</p>
+<p class="note" style="margin-top:12px">Success rate on each task's fixed test scenes, 50 episodes per number. Tasks appear here once they have training results. A finished run switches to its final test, 200 episodes each with and without the residual. Updated <span id="when"></span>.</p>
 </section>
 
 <section class="band">
