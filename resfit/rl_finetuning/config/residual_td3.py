@@ -36,8 +36,8 @@ class WandBConfig:
 
 @dataclass
 class BasePolicyConfig:
-    # HF Hub repo, W&B "project/run_id", or local dir. Required: tasks without a default below need
-    # `base_policy.pretrained_path=...` on the command line, and stop with an error otherwise.
+    # HF Hub repo, W&B "project/run_id", or local dir. Every task config below sets a public default.
+    # A new task config must set one too, or it needs `base_policy.pretrained_path=...` on the command line.
     pretrained_path: str = MISSING
     wt_type: str = "best"       # Only used for W&B: "best", "latest", or step number
     wt_version: str = "latest"  # Only used for W&B artifact version
@@ -140,7 +140,7 @@ class ResidualTD3CanConfig(ResidualTD3DexmgConfig):
 
     base_policy: BasePolicyConfig = field(
         default_factory=lambda: BasePolicyConfig(
-            pretrained_path="robomimic-can-bc/sdo8cku7",
+            pretrained_path="ankile/resfit-act-can",
         )
     )
 
@@ -195,7 +195,7 @@ class ResidualTD3BoxCleanConfig(ResidualTD3DexmgConfig):
     )
     base_policy: BasePolicyConfig = field(
         default_factory=lambda: BasePolicyConfig(
-            pretrained_path=MISSING,
+            pretrained_path="ankile/resfit-act-box-cleanup",
             wt_type="best",
             wt_version="latest",
         )
@@ -232,7 +232,7 @@ class ResidualTD3CoffeeConfig(ResidualTD3BoxCleanConfig):
     )
     base_policy: BasePolicyConfig = field(
         default_factory=lambda: BasePolicyConfig(
-            pretrained_path=MISSING,
+            pretrained_path="ankile/resfit-act-coffee",
             wt_type="best",
             wt_version="latest",
         )
@@ -261,7 +261,7 @@ class ResidualTD3PouringConfig(ResidualTD3BoxCleanConfig):
     )
     base_policy: BasePolicyConfig = field(
         default_factory=lambda: BasePolicyConfig(
-            pretrained_path=MISSING,
+            pretrained_path="ankile/resfit-act-pouring",
             wt_type="best",
             wt_version="latest",
         )
@@ -290,7 +290,7 @@ class ResidualTD3TwoArmCanSortConfig(ResidualTD3BoxCleanConfig):
     )
     base_policy: BasePolicyConfig = field(
         default_factory=lambda: BasePolicyConfig(
-            pretrained_path=MISSING,
+            pretrained_path="ankile/resfit-act-can-sort",
             wt_type="best",
             wt_version="latest",
         )

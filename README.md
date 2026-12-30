@@ -82,7 +82,7 @@ uv run python -m resfit.lerobot.scripts.train_bc_dexmg \
     --wandb_enable
 ```
 
-When training is finished, pass the base policy to the residual RL run with `base_policy.pretrained_path=...`, or set it as `pretrained_path` in the task's config in [residual_td3.py](./resfit/rl_finetuning/config/residual_td3.py). It can be a W&B `project_name/run_id`, a Hugging Face Hub repo or a local directory. Only `Square` has a public default (`ankile/resfit-act-square`). `Can` points to a W&B run that isn't public, and the other tasks stop with an error until you set it.
+When training is finished, pass the base policy to the residual RL run with `base_policy.pretrained_path=...`, or set it as `pretrained_path` in the task's config in [residual_td3.py](./resfit/rl_finetuning/config/residual_td3.py). It can be a W&B `project_name/run_id`, a Hugging Face Hub repo or a local directory. To skip BC training, leave `base_policy.pretrained_path` out: every task config defaults to a public ACT policy on the Hugging Face Hub, `ankile/resfit-act-<task>`.
 
 ### Residual RL training
 

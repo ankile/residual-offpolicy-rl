@@ -86,7 +86,7 @@ def resolve_policy_path(
     Supports:
     - Local directory (if path exists on disk)
     - HuggingFace Hub repo ID (e.g. "ankile/resfit-act-square")
-    - W&B artifact reference (e.g. "robomimic-square-bc/dzbkdpwp")
+    - W&B artifact reference (e.g. "dexmg-bc/YOUR_RUN_ID")
     """
     # 1. Local directory
     p = Path(pretrained_path)
