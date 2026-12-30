@@ -210,10 +210,7 @@ class RLPDAlgoConfig:
     stddev_min: float = 0.1
     stddev_step: int = 300_000
 
-    stddev_schedule: str = field(init=False)
-
-    def __post_init__(self):
-        self.stddev_schedule = f"linear({self.stddev_max},{self.stddev_min},{self.stddev_step})"
+    stddev_schedule: str = "linear(${.stddev_max},${.stddev_min},${.stddev_step})"
 
 
 # -----------------------------------------------------------------------------

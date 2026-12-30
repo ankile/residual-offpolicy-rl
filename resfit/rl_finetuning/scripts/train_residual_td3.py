@@ -222,6 +222,11 @@ def main(cfg: ResidualTD3DexmgConfig):
         wt_type=cfg.base_policy.wt_type,
         wt_version=cfg.base_policy.wt_version,
     )
+    policy_hasher = hashlib.sha256()
+    for fname in ("config.json", "model.safetensors"):
+        with open(policy_dir / fname, "rb") as f:
+            policy_hasher.update(hashlib.file_digest(f, "sha256").digest())
+    base_policy_sha256 = policy_hasher.hexdigest()[:16]
 
     base_policy: ACTPolicy = load_policy(policy_dir)
     base_policy.to(device)
@@ -414,6 +419,7 @@ def main(cfg: ResidualTD3DexmgConfig):
     # ------------------------------------------------------------------
     online_cache_meta = {
         "task": cfg.task,
+        "dataset_name": cfg.offline_data.name,
         "image_keys": image_keys,
         "n_step": cfg.algo.n_step,
         "gamma": cfg.algo.gamma,
@@ -422,6 +428,10 @@ def main(cfg: ResidualTD3DexmgConfig):
         "sampling_strategy": cfg.algo.sampling_strategy,
         "buffer_size": cfg.algo.buffer_size,
         "batch_size": online_batch_size,
+        # Include base policy identity & warmup mode to prevent mixing rollouts from different base policies
+        "base_policy_pretrained_path": cfg.base_policy.pretrained_path,
+        "base_policy_sha256": base_policy_sha256,
+        "use_base_policy_for_warmup": cfg.algo.use_base_policy_for_warmup,
         # Include random action noise scale to prevent mixing data from different noise levels
         "random_action_noise_scale": cfg.algo.random_action_noise_scale,
         # Normalization parameters for consistency
@@ -573,6 +583,8 @@ def main(cfg: ResidualTD3DexmgConfig):
 
             prev_obs = None
             prev_action_scaled = None
+            if use_base_policy_for_base_actions:
+                base_policy.reset()
 
             for t in range(ep_len):
                 gt_action_scaled = gt_actions_scaled[t]
@@ -642,6 +654,8 @@ def main(cfg: ResidualTD3DexmgConfig):
         "n_step": cfg.algo.n_step,
         "gamma": cfg.algo.gamma,
         "base_policy_pretrained_path": cfg.base_policy.pretrained_path,
+        "base_policy_sha256": base_policy_sha256 if cfg.offline_data.use_base_policy_for_base_actions else None,
+        "reset_base_policy_per_episode": bool(cfg.offline_data.use_base_policy_for_base_actions),
         "sampling_strategy": cfg.algo.sampling_strategy,
         "normalized_actions": True,
         "batch_size": offline_batch_size,
