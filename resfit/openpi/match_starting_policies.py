@@ -2,9 +2,9 @@
 
 PLD's own pi0 is not released, and the public one solves almost none of these tasks. This finetunes the public pi0 on
 the tasks' demos, tests early checkpoints, and picks one per task: the tasks are learned at very different speeds, so
-no single checkpoint is close to PLD on all of them. Runs on all GPUs of a node, in the LIBERO environment:
+no single checkpoint is close to PLD on all of them. Runs on several GPUs of a node, in the LIBERO environment:
 
-    START_SERVER=0 CONFIG=pi0_libero CHECKPOINT=<public pi0_libero> sbatch <4 GPUs> slurm/expanse.sh \
+    START_SERVER=0 CONFIG=pi0_libero CHECKPOINT=<public pi0_libero> sbatch <3 GPUs> slurm/expanse.sh \
         python -m resfit.openpi.match_starting_policies --out <results dir> --policies <checkpoints dir>
 
 HF_LEROBOT_HOME must hold the tasks' converted demos. Writes <policies>/pi0_libero90_step<step> for the chosen steps,
@@ -13,6 +13,7 @@ HF_LEROBOT_HOME must hold the tasks' converted demos. Writes <policies>/pi0_libe
 
 import argparse
 import json
+import math
 import os
 import shutil
 import socket
@@ -36,8 +37,10 @@ def pld_starts() -> dict[int, float]:
     return {int(task): curve[0][1] for task, curve in curves.items()}
 
 
-def finetune(public: Path, tasks: list[int], work: Path) -> Path:
+def finetune(public: Path, tasks: list[int], work: Path, gpus: int) -> Path:
+    gpus = 2 ** int(math.log2(gpus))  # must divide the batch of 32
     env = os.environ | {
+        "CUDA_VISIBLE_DEVICES": ",".join(map(str, range(gpus))),
         "PYTHONPATH": f"{os.environ['OPENPI_PATH']}:{REPO / 'third_party/openpi'}",
         "XLA_PYTHON_CLIENT_MEM_FRACTION": "0.92",
     }
@@ -117,7 +120,7 @@ def main() -> None:
     starts = pld_starts()
     print(f"PLD starts at {starts}; {gpus} GPUs", flush=True)
 
-    checkpoints = finetune(local / "checkpoints/pi0_libero", list(starts), local / "finetune")
+    checkpoints = finetune(local / "checkpoints/pi0_libero", list(starts), local / "finetune", gpus)
     coarse = test_all({step: list(starts) for step in COARSE_STEPS}, checkpoints, 20, args.out / "coarse", gpus)
     jobs = defaultdict(list)
     for task, target in starts.items():

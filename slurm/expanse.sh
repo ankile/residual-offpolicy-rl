@@ -13,7 +13,7 @@
 #       sbatch --job-name=<name> --output=$HOME/resfit/logs/%x-%j.out slurm/expanse.sh \
 #       bash slurm/train_libero.sh {port} ~/resfit/runs/<run> libero_90/2 seed=1 [more config overrides]
 #
-# For all four GPUs of a node: --partition=nairr-gpu --gpus=h100:4 --cpus-per-task=72 --mem=0.
+# For more GPUs: --gpus=h100:3 --cpus-per-task=54 --mem=300G. Whole nodes (4 GPUs, partition nairr-gpu) wait longer.
 #
 # ~/resfit holds bin/uv, wandb_key, datasets/local/libero_90/<task> and checkpoints. Home has 100 GB, too little for the
 # training states, and the compute nodes mount no other shared disk. So a run's state stays on the node, and a job that
