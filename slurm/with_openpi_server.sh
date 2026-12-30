@@ -46,7 +46,9 @@ main() {
   export UV_PROJECT_ENVIRONMENT=$LOCAL/venvs/libero-$key
   (
     flock 9  # jobs on the same node set up one at a time
-    UV_PROJECT_ENVIRONMENT=$openpi_env "$UV" sync -q --frozen --no-dev --no-install-workspace --project third_party/openpi
+    # openpi never uses rerun-sdk, whose wheel needs a newer glibc than some clusters have.
+    UV_PROJECT_ENVIRONMENT=$openpi_env "$UV" sync -q --frozen --no-dev --no-install-workspace \
+      --no-install-package rerun-sdk --project third_party/openpi
     "$UV" sync -q --frozen --no-install-project --no-default-groups --group libero
     "$UV_PROJECT_ENVIRONMENT/bin/python" - "$LOCAL/libero-assets" <<'PY'
 import sys
