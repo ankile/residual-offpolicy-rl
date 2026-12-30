@@ -117,4 +117,4 @@ python -m resfit.libero.scripts.evaluate_residual --checkpoint <run dir>/models/
 
 `pi05_libero` was trained on the spatial, object, goal and 10 suites, not on `libero_90`. Training samples new scenes on every reset; evaluation uses the benchmark's 50 fixed initial states.
 
-On SLURM, `slurm/with_openpi_server.sh` sets up both environments on the node, starts the server and runs any of these commands next to it.
+On SLURM, `slurm/with_openpi_server.sh` sets up both environments on the node, starts the server and runs any of these commands next to it. `slurm/expanse.sh` does the same on SDSC Expanse's H100s.
