@@ -15,11 +15,12 @@
 #
 # ~/resfit holds bin/uv, wandb_key, datasets/local/libero_90/<task> and checkpoints. Home has 100 GB, too little for the
 # training states, and the compute nodes mount no other shared disk. So a run's state stays on the node, and a job that
-# is interrupted starts over. Runs take well under the 2-day limit, and these jobs are not preempted.
+# is interrupted starts over (unless STATE_DIR points to home). Runs take well under the 2-day limit, and these jobs are not preempted.
 set -euo pipefail
 
 export UV=$HOME/resfit/bin/uv HF_LEROBOT_HOME=$HOME/resfit/datasets
-export LOCAL=/scratch/$USER/job_$SLURM_JOB_ID STATE_DIR=/scratch/$USER/job_$SLURM_JOB_ID/state
+export LOCAL=/scratch/$USER/job_$SLURM_JOB_ID
+export STATE_DIR=${STATE_DIR:-$LOCAL/state}
 WANDB_API_KEY=$(cat "$HOME/resfit/wandb_key")
 export WANDB_API_KEY
 exec bash slurm/with_openpi_server.sh "$@"
