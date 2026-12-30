@@ -31,13 +31,8 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import torch
+from lerobot.datasets.feature_utils import check_delta_timestamps, get_delta_indices
 from lerobot.datasets.lerobot_dataset import LeRobotDatasetMetadata
-from lerobot.datasets.utils import (
-    check_delta_timestamps,
-    get_delta_indices,
-    get_safe_version,
-    is_valid_version,
-)
 from lerobot.datasets.video_utils import FrameTimestampError
 
 logger = logging.getLogger(__name__)
@@ -124,11 +119,11 @@ def _ensure_files_downloaded(
             for c, f in set(zip(vid_chunks, vid_files, strict=True)):
                 required_rel_paths.add(meta.video_path.format(video_key=cam_key, chunk_index=c, file_index=f))
 
-    missing = sorted(rel for rel in required_rel_paths if not (meta.root / rel).exists())
-    if missing:
-        if is_valid_version(meta.revision):
-            meta.revision = get_safe_version(meta.repo_id, meta.revision)
-        meta.pull_from_repo(allow_patterns=missing)
+    if any(not (meta.root / rel).exists() for rel in required_rel_paths):
+        meta.revision = meta._resolve_revision()
+        # Request every file, not only the missing ones: without an explicit root, this moves meta.root to a Hub
+        # snapshot. Files already in that snapshot are not downloaded again.
+        meta._pull_from_repo(allow_patterns=sorted(required_rel_paths))
 
 
 def _arrow_column_to_value(
@@ -237,7 +232,6 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
 
         self.repo_id = repo_id
         self.meta = LeRobotDatasetMetadata(repo_id, root=root)
-        self.root = self.meta.root
         self.fps = self.meta.fps
         self.num_frames = self.meta.total_frames
         self.num_episodes = self.meta.total_episodes
@@ -262,6 +256,7 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
             self.camera_keys = [c for c in self.meta.video_keys if c in requested]
 
         _ensure_files_downloaded(self.meta, self.camera_keys, download_videos=download_videos)
+        self.root = self.meta.root
 
         exclude_cols = None if include_state else {"observation.state"}
         self._columns = _load_parquet_columns(self.meta, exclude_columns=exclude_cols)
@@ -282,14 +277,9 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
         ep_ids_np = ep_idx_tensor.numpy()
         timestamps_np = ts_tensor.numpy().astype(np.float64)
 
-        # Task / subtask lookup tables
+        # Task lookup table
         self._tasks_list: list[str] | None = (
             list(self.meta.tasks.index) if self.meta.tasks is not None else None
-        )
-        self._subtasks_list: list[str] | None = (
-            list(self.meta.subtasks.index)
-            if "subtask_index" in self._columns and self.meta.subtasks is not None
-            else None
         )
 
         # Delta timestamps / indices
@@ -591,11 +581,9 @@ class FastLeRobotDataset(torch.utils.data.Dataset):
                 frames = self.image_transforms(frames)
             item[cam_key] = frames
 
-        # Task / subtask string fields matching LeRobotDataset
+        # Task string field matching LeRobotDataset
         if self._tasks_list is not None and "task_index" in item:
             item["task"] = self._tasks_list[int(item["task_index"])]
-        if self._subtasks_list is not None and "subtask_index" in item:
-            item["subtask"] = self._subtasks_list[int(item["subtask_index"])]
 
         return item
 
