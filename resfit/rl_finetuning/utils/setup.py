@@ -31,7 +31,7 @@ def load_base_policy(cfg: ResidualTD3DexmgConfig, device: torch.device):
             prompt=get_task(cfg.task).language,
             replan_steps=cfg.base_policy.replan_steps,
         )
-        served = policy.client.get_server_metadata()["config"]
+        served = policy.client.get_server_metadata()["policy"]
         assert served == cfg.base_policy.pretrained_path, f"Server runs {served}, not {cfg.base_policy.pretrained_path}"
         return policy
 

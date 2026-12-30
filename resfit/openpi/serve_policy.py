@@ -11,6 +11,7 @@ forward pass. The websocket server and client are openpi's own, without the keep
 
 import dataclasses
 import logging
+from pathlib import Path
 
 import jax
 import jax.numpy as jnp
@@ -76,7 +77,7 @@ def main(args: Args) -> None:
         example = [libero_policy.make_libero_example() for _ in range(batch_size)]
         batched.infer({k: np.stack([e[k] for e in example]) for k in example[0]})
         logging.info("Compiled batch size %d", batch_size)
-    metadata = {"config": args.config, "checkpoint": args.checkpoint}
+    metadata = {"policy": Path(args.checkpoint).name}
     logging.info("Serving %s on port %d", args.checkpoint, args.port)
     PolicyServer(batched, port=args.port, metadata=metadata).serve_forever()
 

@@ -4,7 +4,8 @@
 
 """Build docs/libero_pi05/index.html from the training runs: python -m resfit.libero.scripts.build_report --root <dir> --cache <dir>
 
-<dir> holds what the SLURM jobs write, where <run> is a task index, plus "-pi0" when training started from pi0:
+<dir> holds what the SLURM jobs write, where <run> is a task index, plus "-pi0" when training started from the public
+pi0 or "-matched" when it started from pi0_libero90 (slurm/finetune_pi0_libero90.sh, which writes <dir>/pi0_libero90):
 logs/resfit-l90-<run>-<job>.out, runs/libero_90_<run>-seed1/final_eval.json (runs/libero_90_<run>-nodemo-seed1 without
 demos), sweep/*.json (pi0.5, 20 episodes per task), base50/*.json (pi0.5, 50 episodes) and base50_pi0*/*.json (pi0, 50
 episodes; replan20 is DSRL's setting). Training rollouts come from W&B.
@@ -20,6 +21,8 @@ import wandb
 
 DOCS = Path(__file__).parents[3] / "docs" / "libero_pi05"
 WANDB_PROJECT = "self-improving/libero-pi05-residual-td3"
+# Policy a run started from (base_policy.pretrained_path) -> its name in the report, the suffix of its runs
+MODELS = {"pi05_libero": ("pi0.5", ""), "pi0_libero": ("pi0", "-pi0"), "pi0_libero90": ("pi0_libero90", "-matched")}
 WARMUP_STEPS = 10_000  # base policy steps with random residuals, collected before training step 0
 TOTAL_STEPS = 200_000
 WINDOW = 100  # training episodes per rolling success rate, as in PLD
@@ -82,7 +85,8 @@ def read_final(path: Path) -> dict | None:
 def read_base(root: Path, index: int, model: str) -> list | None:
     """[successes, episodes] of the starting policy alone, from the largest measurement there is."""
     pi0 = "base50_pi0_replan20" if index == 57 else "base50_pi0"  # task 57 is run as DSRL does, the others as pi0.5
-    for directory in {"pi05_libero": ("base50", "sweep"), "pi0_libero": (pi0,)}[model]:
+    directories = {"pi05_libero": ("base50", "sweep"), "pi0_libero": (pi0,), "pi0_libero90": ("pi0_libero90/base50",)}
+    for directory in directories[model]:
         path = root / directory / f"libero_90_{index}.json"
         if path.exists():
             d = json.loads(path.read_text())
@@ -95,6 +99,7 @@ def main() -> None:
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--tasks", type=int, nargs="+", required=True, help="libero_90 task indices, in display order")
     parser.add_argument("--pi0-tasks", type=int, nargs="*", default=[], help="tasks trained from pi0 instead of pi0.5")
+    parser.add_argument("--matched-tasks", type=int, nargs="*", default=[], help="tasks trained from pi0_libero90")
     parser.add_argument("--cache", type=Path, required=True, help="where to keep what was read of stopped W&B runs")
     args = parser.parse_args()
     args.cache.mkdir(parents=True, exist_ok=True)
@@ -107,9 +112,11 @@ def main() -> None:
         histories = list(pool.map(lambda run: read_cached(run, args.cache), runs))
 
     tasks = []
-    for index, model in [(i, "pi05_libero") for i in args.tasks] + [(i, "pi0_libero") for i in args.pi0_tasks]:
+    chosen = zip(MODELS, (args.tasks, args.pi0_tasks, args.matched_tasks), strict=True)
+    for index, model in [(index, model) for model, indices in chosen for index in indices]:
         name = f"libero_90/{index}"
-        run_name = str(index) if model == "pi05_libero" else f"{index}-pi0"
+        label, suffix = MODELS[model]
+        run_name = f"{index}{suffix}"
         # Show the attempt that got furthest; the others are restarts after a preemption.
         all_attempts = [
             h
@@ -119,7 +126,7 @@ def main() -> None:
         all_attempts.sort(key=lambda h: h["step"], reverse=True)
         attempts = [h for h in all_attempts if h["demos"]]
         task = {"index": index, "language": language[name], "evals": [], "rolling": [], "step": None, "final": None}
-        task["model"] = {"pi05_libero": "pi0.5", "pi0_libero": "pi0"}[model]
+        task["model"] = label
         task |= attempts[0] if attempts else {"warming_up": started(args.root, run_name)}
         task["other_attempts"] = attempts[1:]
         task["no_demos"] = next((h for h in all_attempts if not h["demos"]), None)

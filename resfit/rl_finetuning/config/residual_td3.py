@@ -39,7 +39,7 @@ class WandBConfig:
 @dataclass
 class BasePolicyConfig:
     type: str = "act"  # "act", or "openpi" for a checkpoint served by resfit.openpi.serve_policy
-    # act: HF Hub repo, W&B "project/run_id", or local dir. openpi: name of the train config being served.
+    # act: HF Hub repo, W&B "project/run_id", or local dir. openpi: directory name of the served checkpoint.
     pretrained_path: str = "TODO"
     wt_type: str = "best"       # Only used for W&B: "best", "latest", or step number
     wt_version: str = "latest"  # Only used for W&B artifact version
