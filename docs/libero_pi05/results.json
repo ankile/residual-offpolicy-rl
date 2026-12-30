@@ -1,5 +1,5 @@
 {
- "updated": "30 December 2026, 09:51",
+ "updated": "30 December 2026, 10:25",
  "warmup": 10000,
  "total": 200000,
  "tasks": [
@@ -3306,8 +3306,8 @@
    "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/xp479v9v",
    "other_attempts": [],
    "no_demos": {
-    "step": 195785,
-    "running": true,
+    "step": 200000,
+    "running": false,
     "demos": false,
     "evals": [
      [
@@ -3408,6 +3408,11 @@
      [
       200000,
       25,
+      50
+     ],
+     [
+      210000,
+      26,
       50
      ]
     ],
@@ -3793,8 +3798,12 @@
       0.55
      ],
      [
-      206072,
-      0.56
+      207924,
+      0.54
+     ],
+     [
+      209801,
+      0.57
      ]
     ],
     "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/fbddwjns",
@@ -4755,14 +4764,22 @@
      0.93
     ],
     [
-     92242,
+     93912,
      0.93
+    ],
+    [
+     95860,
+     0.93
+    ],
+    [
+     97910,
+     0.94
     ]
    ],
-   "step": 82200,
+   "step": 88000,
    "final": null,
    "model": "pi0.5",
-   "running": true,
+   "running": false,
    "demos": true,
    "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/xegl1c5g",
    "other_attempts": [],
@@ -4793,6 +4810,11 @@
     ],
     [
      40000,
+     47,
+     50
+    ],
+    [
+     50000,
      47,
      50
     ]
@@ -4863,11 +4885,19 @@
      0.98
     ],
     [
-     48345,
-     0.97
+     49986,
+     0.96
+    ],
+    [
+     51967,
+     0.96
+    ],
+    [
+     53774,
+     0.96
     ]
    ],
-   "step": 38345,
+   "step": 43700,
    "final": null,
    "model": "pi0.5",
    "running": true,
@@ -5159,11 +5189,23 @@
      0.99
     ],
     [
-     122150,
+     123769,
      0.99
+    ],
+    [
+     125926,
+     1.0
+    ],
+    [
+     127934,
+     1.0
+    ],
+    [
+     128926,
+     1.0
     ]
    ],
-   "step": 112082,
+   "step": 118900,
    "final": null,
    "model": "pi0.5",
    "running": true,
@@ -5233,6 +5275,11 @@
     [
      110000,
      1,
+     50
+    ],
+    [
+     120000,
+     0,
      50
     ]
    ],
@@ -5444,9 +5491,25 @@
     [
      119697,
      0.01
+    ],
+    [
+     121697,
+     0.01
+    ],
+    [
+     123697,
+     0.01
+    ],
+    [
+     125697,
+     0.01
+    ],
+    [
+     126097,
+     0.01
     ]
    ],
-   "step": 109900,
+   "step": 116200,
    "final": null,
    "model": "pi0.5",
    "running": true,
@@ -6006,6 +6069,11 @@
      100000,
      50,
      50
+    ],
+    [
+     110000,
+     50,
+     50
     ]
    ],
    "rolling": [
@@ -6178,11 +6246,31 @@
      1.0
     ],
     [
-     101699,
+     101912,
+     1.0
+    ],
+    [
+     103934,
+     1.0
+    ],
+    [
+     105961,
+     1.0
+    ],
+    [
+     107936,
+     1.0
+    ],
+    [
+     109968,
+     1.0
+    ],
+    [
+     110258,
      1.0
     ]
    ],
-   "step": 91600,
+   "step": 100258,
    "final": null,
    "model": "pi0",
    "running": true,
@@ -6190,7 +6278,7 @@
    "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/4bchflat",
    "other_attempts": [],
    "no_demos": {
-    "step": 166163,
+    "step": 173378,
     "running": true,
     "demos": false,
     "evals": [
@@ -6276,6 +6364,11 @@
      ],
      [
       170000,
+      50,
+      50
+     ],
+     [
+      180000,
       50,
       50
      ]
@@ -6606,8 +6699,20 @@
       0.99
      ],
      [
-      176279,
+      177979,
       0.99
+     ],
+     [
+      179975,
+      0.99
+     ],
+     [
+      181957,
+      0.99
+     ],
+     [
+      183572,
+      1.0
      ]
     ],
     "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/5zqf7zsh",
@@ -6729,12 +6834,37 @@
   {
    "index": 2,
    "language": "put the black bowl in the top drawer of the cabinet",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     46,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     13829,
+     0.792
+    ],
+    [
+     15987,
+     0.735
+    ],
+    [
+     17915,
+     0.733
+    ],
+    [
+     19556,
+     0.75
+    ]
+   ],
+   "step": 9556,
    "final": null,
    "model": "pi0_libero90",
-   "warming_up": false,
+   "running": true,
+   "demos": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/iisozx8s",
    "other_attempts": [],
    "no_demos": null,
    "base": [
@@ -6745,12 +6875,33 @@
   {
    "index": 46,
    "language": "pick up the alphabet soup and put it in the basket",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     32,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     15634,
+     0.6
+    ],
+    [
+     17974,
+     0.556
+    ],
+    [
+     18774,
+     0.517
+    ]
+   ],
+   "step": 9000,
    "final": null,
    "model": "pi0_libero90",
-   "warming_up": false,
+   "running": true,
+   "demos": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/bqj0ms7v",
    "other_attempts": [],
    "no_demos": null,
    "base": [
@@ -6761,12 +6912,33 @@
   {
    "index": 47,
    "language": "pick up the cream cheese box and put it in the basket",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     50,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     15984,
+     0.679
+    ],
+    [
+     17972,
+     0.804
+    ],
+    [
+     19770,
+     0.836
+    ]
+   ],
+   "step": 9770,
    "final": null,
    "model": "pi0_libero90",
-   "warming_up": false,
+   "running": true,
+   "demos": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/3uqd9lkp",
    "other_attempts": [],
    "no_demos": null,
    "base": [
@@ -6777,12 +6949,29 @@
   {
    "index": 33,
    "language": "close the microwave",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     24,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     17676,
+     0.577
+    ],
+    [
+     19038,
+     0.533
+    ]
+   ],
+   "step": 9038,
    "final": null,
    "model": "pi0_libero90",
-   "warming_up": false,
+   "running": true,
+   "demos": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/kiv6rkfy",
    "other_attempts": [],
    "no_demos": null,
    "base": [
@@ -6793,12 +6982,33 @@
   {
    "index": 34,
    "language": "put the yellow and white mug to the front of the white mug",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     50,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     15820,
+     0.6
+    ],
+    [
+     17950,
+     0.707
+    ],
+    [
+     19987,
+     0.815
+    ]
+   ],
+   "step": 9987,
    "final": null,
    "model": "pi0_libero90",
-   "warming_up": false,
+   "running": true,
+   "demos": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/wocwawgf",
    "other_attempts": [],
    "no_demos": null,
    "base": [
@@ -6809,12 +7019,33 @@
   {
    "index": 17,
    "language": "stack the middle black bowl on the back black bowl",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     26,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     15746,
+     0.643
+    ],
+    [
+     17765,
+     0.7
+    ],
+    [
+     18249,
+     0.69
+    ]
+   ],
+   "step": 8300,
    "final": null,
    "model": "pi0_libero90",
-   "warming_up": false,
+   "running": true,
+   "demos": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/ansp9zmm",
    "other_attempts": [],
    "no_demos": null,
    "base": [
@@ -6825,12 +7056,29 @@
   {
    "index": 21,
    "language": "turn on the stove and put the frying pan on it",
-   "evals": [],
-   "rolling": [],
-   "step": null,
+   "evals": [
+    [
+     10000,
+     34,
+     50
+    ]
+   ],
+   "rolling": [
+    [
+     17660,
+     0.364
+    ],
+    [
+     18275,
+     0.375
+    ]
+   ],
+   "step": 8300,
    "final": null,
    "model": "pi0_libero90",
-   "warming_up": false,
+   "running": true,
+   "demos": true,
+   "wandb": "https://wandb.ai/self-improving/libero-pi05-residual-td3/runs/x55gbqcg",
    "other_attempts": [],
    "no_demos": null,
    "base": [
