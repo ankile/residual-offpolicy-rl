@@ -42,7 +42,7 @@ evaluate() {
 trap 'kill $server 2> /dev/null || true; rm -rf "$work"' EXIT
 
 echo "checking that this node can run evaluations $(date)"
-evaluate "$public" 2 "$work/check" "${tasks[@]:0:2}"
+evaluate "$public" 10 "$work/check" libero_90/33 libero_90/46  # one episode per environment
 
 echo "finetuning $(date)"
 PYTHONPATH=$OPENPI_PATH:$PWD/third_party/openpi XLA_PYTHON_CLIENT_MEM_FRACTION=0.92 "$OPENPI_PYTHON" \
